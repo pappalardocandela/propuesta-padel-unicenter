@@ -88,7 +88,7 @@ const luzF = () => cual[1] == 'd' ? 1 : 0;
 function junta(p, t, dt) {
   if (!Giro.simple) {
     const c = Rollo.visto(t), k = Math.max(kC(c) + des, 20), a = suave(tope((c - P0) / (P1 - P0))), ok = a > 0 && Giro.sirve && Giro.puede(cual, k); des *= Math.exp(-dt / .09); V.k = k;
-    alf = !ok ? 0 : a > alf ? Math.min(a, alf + dt / .16) : a; if (ok && Giro.libre()) { V.dia = luzF(); pinta1(); } Giro.c.style.opacity = alf.toFixed(3); return alf >= 1;
+    alf = !ok ? 0 : a > alf ? Math.min(a, alf + dt / .16) : a; if (ok && Giro.libre()) { V.dia = luzF(); pinta1(); } Giro.c.style.opacity = Math.min(alf, .992).toFixed(3); return alf >= 1;
   }
   const ok = p > DUR - (Giro.simple ? .04 : .48) && Giro.sirve && Giro.puede(cual, V.k); if (ok && Giro.libre()) { V.dia = luzF(); pinta1(); } B.classList.toggle('hay', ok && p > DUR - .02); return false; }
 function sigue(t) {
@@ -118,7 +118,8 @@ function sube(v) {
   vuelta = 1; solo = v; arr = null; V.pas = null; esc.classList.remove('ag'); if (C) { C = null; enfoca(0); pinta(); } $('pis').classList.remove('ve'); B.classList.add('gira', 'rueda'); B.classList.remove('posa'); cajon(); Rollo.apresta(DUR); if (v) Rollo.meta = 0;
   // la cámara toma velocidad y, sin parar, la filmación al revés sigue con esa misma velocidad
   const D = V.k - INI, r = v || 1.25, sig = D > 4 && !Giro.simple, T = Math.max(sig ? tope(1.5 * D / (r * VK), .45, 1.1) : tope(Math.abs(D) / 30, .06, 1.2), V.dia != luzF() ? .95 : 0);
-  const pasa_ = () => { if (!vuelta) return; vuelta = 0; V.vl = null; V.z = 0; const n = performance.now(); des = Giro.simple ? 0 : tope(V.k - kC(Rollo.visto(n)), -9, 9); alf = 1; if (!Giro.simple) Giro.c.style.opacity = 1; ubica(); encuadra(); B.classList.add('rueda'); Rollo.impulso = r; tS = n; pasa('vuela'); B.classList.remove('gira', 'hay'); requestAnimationFrame(sigue); };
+  const pasa_ = () => { if (!vuelta) return; vuelta = 0; V.vl = null; V.z = 0; const n = performance.now(); des = Giro.simple ? 0 : tope(V.k - kC(Rollo.visto(n)), -9, 9); alf = 1; ubica(); encuadra(); B.classList.add('rueda'); Rollo.impulso = r; tS = n; pasa('vuela'); B.classList.remove('gira', 'hay'); requestAnimationFrame(sigue); };
+  if (!Giro.simple) Giro.c.style.opacity = .992; // no se nota, y obliga a tener listo el video que está abajo
   vuelo(performance.now(), INI, V.vel, sig ? -r * VK : 0, T, 0, pasa_); V.vl.antes = sig ? .07 : 0; dibuja();
 }
 addEventListener('scroll', () => { if (scrollY > 1) tFue = performance.now(); }, { passive: true }); // recién llegó arriba: ese impulso no cuenta
