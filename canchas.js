@@ -23,7 +23,7 @@ function ubica() {
   const a = G.w / G.h; let w, h, x, y;
   if (fmt == 'v') { // en pantallas muy finitas la filmación se recorta a los costados; al llegar se aleja hasta que entran las cuatro canchas
     const w0 = Math.max(W, H * ESV.a), h0 = w0 / a, y0 = Math.max(H * .42 - h0 * .44, H - h0) - H * .075, h1 = W / a, y1 = Math.max(H * .345 - h1 * .44, H - 250 - h1), z = suave(V.z); w = mez(w0, W, z); h = w / a; x = (W - w) / 2; y = w0 > W + 6 ? mez(y0, y1, z) : y0; }
-  else { w = Math.max(W, H * a); h = w / a; y = (H - h) * .72; x = w > W + 1 ? tope(W / 2 - med(V.dia >= .5 ? 'd' : 'n', V.k) * w, W - w, 0) : (W - w) / 2; }
+  else { w = Math.max(W, H * a); h = w / a; y = (H - h) * (H < 520 ? 1 : .72); x = w > W + 1 ? tope(W / 2 - med(V.dia >= .5 ? 'd' : 'n', V.k) * w, W - w, 0) : (W - w) / 2; }
   R = { x: Math.round(x * E) / E, y: Math.round(y * E) / E, w, h };
 }
 function encuadra() { // la filmación: arranca con el nombre en su lugar y termina justo donde empieza el giro
@@ -227,12 +227,12 @@ function ficha() {
   X = { tipo: M, f: F, h: HO, c: C, pr: M == 'c' ? prof().n : '', ex: {}, van: 1, q: M == 'p' ? 1 : .5, rep: 0, det: pa ? pa.cat : '' };
   ab(`<h2 id="dh">${M == 'c' ? 'Clase con ' + X.pr : M == 'p' ? 'Te sumás al partido' : `Cancha <b>${C}</b>`}</h2><p>${largo(F)}, ${HO} a ${fin(HO)}${M != 'j' ? ', cancha ' + C : ''}${pa ? '<br>Nivel ' + pa.cat + '. ' + (pa.faltan == 1 ? 'Falta 1 jugador.' : 'Faltan 2 jugadores.') : ''}</p>
 <form id="fr" novalidate class="in" style="padding:0">${M == 'c' ? `<fieldset><legend>¿Cuántos van?</legend>${[1, 2, 3, 4].map(n => `<label class="op"><input type="radio" name="van" value="${n}" ${n == 1 ? 'checked' : ''}>${n == 1 ? 'Solo yo' : 'Somos ' + n}<b>${pesos(CLUB.clase[n])}${n > 1 ? ' c/u' : ''}</b></label>`).join('')}</fieldset>` : ''}
-${CLUB.extras.map(e => `<div class="ex"><p>${e.n}, ${pesos(e.p)}<small>${e.d}</small></p><button type="button" data-ex="${e.id}|-1" aria-label="Sacar ${e.n}">−</button><output id="o${e.id}">0</output><button type="button" data-ex="${e.id}|1" aria-label="Sumar ${e.n}">+</button></div>`).join('')}
-${M == 'j' ? `<label class="op" ${malas.length ? 'style="opacity:.7"' : ''}><input type="checkbox" id="rep" ${malas.length ? 'disabled' : ''}><span>Turno fijo, 4 semanas<br><small class="no">${malas.length ? 'El ' + largo(malas[0].f).toLowerCase() + ' ya está ocupada' : 'Mismo día, hora y cancha'}</small></span></label>` : ''}
 <label>Nombre<input type="text" id="nom" autocomplete="name" required value="${es(Club.E.nom)}"></label><label>WhatsApp<input type="tel" id="tel" autocomplete="tel" required placeholder="11 5555 5555" value="${es(Club.E.tel)}"></label>
 ${M == 'p' ? '' : `<fieldset><legend>¿Cuánto pagás ahora?</legend><label class="op"><input type="radio" name="q" value=".5" checked>Seña del 50%<b id="q5"></b></label><label class="op"><input type="radio" name="q" value="1">Todo<b id="q1"></b></label>${M == 'j' ? '<label class="op"><input type="radio" name="q" value=".25">Mi parte, somos 4<b id="q2"></b></label>' : ''}</fieldset>`}
+${CLUB.extras.map(e => `<div class="ex"><p>${e.n}, ${pesos(e.p)}<small>${e.d}</small></p><button type="button" data-ex="${e.id}|-1" aria-label="Sacar ${e.n}">−</button><output id="o${e.id}">0</output><button type="button" data-ex="${e.id}|1" aria-label="Sumar ${e.n}">+</button></div>`).join('')}
+${M == 'j' ? `<label class="op" ${malas.length ? 'style="opacity:.7"' : ''}><input type="checkbox" id="rep" ${malas.length ? 'disabled' : ''}><span>Turno fijo, 4 semanas<br><small class="no">${malas.length ? 'El ' + largo(malas[0].f).toLowerCase() + ' ya está ocupada' : 'Mismo día, hora y cancha'}</small></span></label>` : ''}
 <p class="reg">${tarde ? 'Faltan menos de ' + CLUB.cancelar + ' horas: si cancelás, se pierde la seña.' : `Cancelás gratis hasta el <b>${cuando(li_)}</b>. Después se pierde la seña.`} Si llueve y el club cierra, lo cambiás de día o te devuelven todo.</p><p class="no">Es una demostración: no se reserva de verdad y tus datos quedan solo en este equipo.</p>
-<p class="er" id="er" role="alert" hidden></p><button class="ok" id="pag">Ir a pagar</button></form>`); cuenta();
+<div class="pie"><p class="er" id="er" role="alert" hidden></p><button class="ok" id="pag">Ir a pagar</button></div></form>`); cuenta();
 }
 function pago() {
   let s = CLUB.guardar * 60; const v = X.rep ? 4 : 1; ab(`<h2 id="dh">Pagás ${pesos(X.pg * v)}</h2><p>En la página real, acá se abre Mercado Pago con la cuenta del club.</p><p class="no">Te guardamos la cancha <b id="ct">${f2(CLUB.guardar)}:00</b> minutos. Si no pagás, se libera.</p><button class="ok" data-si>Simular pago aprobado</button><button class="ln" data-no>Simular pago rechazado</button><p class="er" id="er" role="alert" hidden></p>`);

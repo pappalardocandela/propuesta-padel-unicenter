@@ -49,13 +49,17 @@ float d(vec2 p){vec2 q=min(p,1.-p);return clamp(min(q.x,q.y)*50.+.02,.0002,1.);}
 float ss(float a,float b,float x){return smoothstep(a,b,x);}
 float lu(vec3 c){return dot(c,vec3(.299,.587,.114));}
 vec4 lejo(sampler2D T,vec2 p){return textureLod(T,vec2(p.x,(p.y-nu.x)/(nu.y-nu.x)),4.);}
+float ru(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 h=fract(sin(vec4(dot(i,vec2(12.99,78.23)),dot(i+vec2(1,0),vec2(12.99,78.23)),dot(i+vec2(0,1),vec2(12.99,78.23)),dot(i+vec2(1),vec2(12.99,78.23))))*43758.55);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}
 float azar(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
-void main(){vec2 u=v(Q*vec3(gl_FragCoord.x,alto-gl_FragCoord.y,1.));u.y=min(u.y,1.);float yy=u.y;u.y=max(u.y,0.);
+void main(){vec2 u=v(Q*vec3(gl_FragCoord.x,alto-gl_FragCoord.y,1.));u.y=u.y>1.?max(2.-u.y,.8):u.y;float yy=u.y;u.y=max(u.y,0.);
 vec2 a=v(SA*vec3(u,1.)),pa=a,pb=a;vec4 k;
 if(t>0.){vec2 m=mov(a);pa=a-t*m;pb=v(AB*vec3(a+(1.-t)*m,1.));float x=(1.-t)*d(pa),y=t*d(pb);k=mix(foto(A,pa),foto(B,pb),y/(x+y));}else k=foto(A,a);
-vec3 col=k.rgb;
-if(ver>.5){float f=yy*1800.,w=ss(0.,150.,f-254.)*(1.-ss(0.,66.,f-1126.));w=ss(.75,1.,w);vec3 z=mix(lejos(na,pa),lejos(min(na+1.,hz),pb),t);col=mix(z,col,w);}
-vec2 m=v(W*vec3(u,1.)),mx=dFdx(m),my=dFdy(m);vec2 e=max(fwidth(m),vec2(.002));
+vec3 col=k.rgb;vec2 m=v(W*vec3(u,1.));
+if(ver>.5){float f=yy*1800.,w=ss(0.,150.,f-254.)*(1.-ss(0.,66.,f-1126.));w=ss(.75,1.,w);vec3 z=mix(lejos(na,pa),lejos(min(na+1.,hz),pb),t);
+ // el piso de adelante: grano y manchas de asfalto en metros, quietos en el suelo mientras gira la camara
+ float pi=(1.-w)*ss(.62,.72,yy),fo=max(fwidth(m.x),fwidth(m.y));if(pi>.01&&fo<.5){float gg=ss(.09,.03,fo),gm=(ru(m*16.)-.5)*gg+(ru(m*7.+3.)-.5)*.8+(ru(m*1.7)-.5)*.55+(ru(m*.45+9.)-.5)*.4;float li=dot(z,vec3(.3,.59,.11)),sa=max(z.g-max(z.r,z.b),0.);z*=1.+pi*gm*mix(.095,.055,li)*(1.-ss(.02,.07,sa));}
+ col=mix(z,k.rgb,w);}
+vec2 mx=dFdx(m),my=dFdy(m);vec2 e=max(fwidth(m),vec2(.002));
 for(int i=0;i<4;i++){vec2 q=m-pos[i].xy,b=abs(q);vec4 s=est[i];
  if((s.x>.002||s.y>.002||s.z>.002||s.w>.002)&&max(e.x,e.y)<.9&&b.x<13.&&b.y<8.){vec2 z=vec2(10.12,5.12)-b;vec2 h=clamp(z/e+.5,0.,1.);float en=h.x*h.y;
   if(s.x>.002){float pa2=clamp((-10.12+20.24*s.x-q.x)/e.x+.5,0.,1.);float L=k.a;float lb=dot(bor,vec3(.299,.587,.114));vec3 r=L<lb*1.25?bor*L/lb:mix(bor*1.25,vec3(.93,.90,.90),(L-lb*1.25)/(1.-lb*1.25));col=mix(col,r,en*pa2*ss(.008,.05,L));}
