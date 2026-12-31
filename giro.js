@@ -87,8 +87,8 @@ col+=(azar(gl_FragCoord.xy)-.5)*(ver>.5&&yy<.22?.012:.005);o=vec4(col,al);}`;
   const mul = (a, b) => [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => { const f = (i / 3 | 0) * 3, c = i % 3; return a[f] * b[c] + a[f + 1] * b[c + 3] + a[f + 2] * b[c + 6]; }), ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   const calma = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
   // baja y prepara la vuelta entera de un formato (h, v) y una luz (d, n). Empieza por donde termina la bajada
-  F.carga = (f, m, cu) => S[f + m] || (S[f + m] = (async () => {
-    const k = f + m, C = CLA[f], D = C[m], z = { T: [], f, m, listo: false, hay: 0 }, ini = 9.4, L = [...Array(D.n).keys()].sort((a, b) => Math.abs(a - ini) - Math.abs(b - ini)), chico = f == 'v' && (navigator.deviceMemory || 8) <= 3; F[k] = z;
+  F.carga = (f, m, cu, ini = 9.4) => S[f + m] || (S[f + m] = (async () => {
+    const k = f + m, C = CLA[f], D = C[m], z = { T: [], f, m, listo: false, hay: 0 }, L = [...Array(D.n).keys()].sort((a, b) => Math.abs(a - ini) - Math.abs(b - ini)), chico = f == 'v' && (navigator.deviceMemory || 8) <= 3; F[k] = z;
     const [mo, le] = await Promise.all([abre(`g/${k}_f.webp`), f == 'v' ? abre(`g/${k}_b.webp`) : null]); z.M = sube(4, mo); mo.close(); if (le) { z.Z = sube(4, le); le.close(); }
     const una = async i => { const q = String(i).padStart(2, '0'), [A, B] = await Promise.all([abre(`g/${k}_${q}.webp`, chico ? [864, 864] : null), abre(`g/${k}_${q}o.webp`)]); await turno; turno = calma(); await turno; if (!F.sirve) return;
       const a = sube(4, A), b = sube(5, B), w = A.width, h = A.height, t = tex(6, 1), n = 1 + Math.floor(Math.log2(Math.max(w, h))); g.texStorage2D(g.TEXTURE_2D, Math.min(n, 5), g.RGBA8, w, h); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAX_LEVEL, Math.min(n, 5) - 1); g.bindFramebuffer(g.FRAMEBUFFER, fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); g.viewport(0, 0, w, h); g.disable(g.BLEND);

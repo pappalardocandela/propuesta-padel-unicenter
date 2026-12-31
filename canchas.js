@@ -6,7 +6,7 @@ const B = document.body, quieto = matchMedia('(prefers-reduced-motion:reduce)').
 const PO = CAM.plano; // plano medido en la toma desde arriba, en metros
 const suave = x => x * x * (3 - 2 * x), tope = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mez = (a, b, t) => a + (b - a) * t;
 const pone = (m, x, y) => { const w = m[6] * x + m[7] * y + m[8]; return [(m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w]; };
-const PASEO = Giro.simple ? { h: CLA.fin, v: CLA.fin } : { h: 74, v: 74 }, INI = CLA.fin, V = { u: 0, k: INI, vel: 0, meta: null, pas: null, sel: 0, dia: 1, lim: 0, atr: 0, z: 0 }; // k: en qué punto de la vuelta está la cámara
+const PASEO = Giro.simple ? { h: CLA.fin, v: CLA.fin } : { h: 74, v: 74 }, INI = CLA.fin, V = { u: 0, k: INI, vel: 0, meta: null, pas: null, sel: 0, dia: 1, lim: 0, atr: 0, z: 0, ui: 0, vl: null }; // k: en qué punto de la vuelta está la cámara
 let fmt = 'h', G = CAM.h, W = 1, H = 1, Y = 0, E = 1, R = { x: 0, y: 0, w: 1, h: 1 }, P = CAM.h.d[14], fase = 'ini', quiereDia = false, arr = null, corre_ = false, sucio = true;
 let M = 'j', PR = 0, F, HO, C = null, X = null;
 const ONM = [1, 1, 1, 1], CEM = [0, 0, 0, 0], est = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
@@ -38,7 +38,7 @@ function mide(ya) {
   const w = fij.clientWidth, h = fij.clientHeight - Y, y = debajo(w, h); if (y != Y) { Y = y; fij.style.setProperty('--bj', Y + 'px'); ya = ya || 0; W = 0; }
   const f = w > h * 1.08 ? 'h' : 'v'; if (!ya && w == W && h == H) return;
   const cam = f != fmt || ya; fmt = f; G = CAM[f]; W = w; H = h; E = Math.min(devicePixelRatio || 1, f == 'v' && w < 700 ? 2.5 : 2); Giro.tam(Math.round(W * E), Math.round((H + Y) * E)); ubica(); encuadra(); $('pin').style.setProperty('--t', (f == 'v' ? 18 : 34) + 'px');
-  if (cam) { po.src = `v/ini_${f}.webp`; if (fase == 'vuela') llega(); filma(); } dibuja();
+  if (cam) { cajon(); po.src = `v/ini_${f}.webp`; if (fase == 'vuela') llega(); filma(); } dibuja();
 }
 
 /* ---------- carga ---------- */
@@ -48,53 +48,78 @@ async function trae(n, sigo, avance) {
   const T = +r.headers.get('content-length') || PESO[n] || 9e6, L = [], q = r.body.getReader(); let a = 0; for (;;) { const { done, value } = await q.read(); if (done) break; if (!sigo()) { q.cancel(); return null; } L.push(value); a += value.length; avance && avance(Math.min(.99, a / T)); } return new Blob(L, { type: 'video/mp4' });
 }
 async function filma() {
+  if (fase == 'ini') { V.ns = !quiereDia; B.classList.toggle('dia', quiereDia); }
   const n = fmt + (quiereDia ? 'd' : 'n'), sigo = () => n == cual; if (sigo()) return cargaLuz(); cual = n; peli = null; falta = 1; Rollo.carga('vta', null);
   try { const b = await trae(`v/entra_${n}.mp4`, sigo, x => { falta = 1 - x; espera(); }); if (!sigo()) return; await Rollo.carga('ida', b); if (!sigo()) return; peli = 1; falta = 0; if (fase == 'ini') Rollo.apresta(0); window.Mide && Mide.anota('peliculaLista', Mide.desde()); espera(); }
   catch (e) { if (sigo()) { falta = 0; peli = 'no'; espera(); } }
   await cargaLuz(); // después de las fotos, la misma filmación al revés, para poder volver al logo
-  try { const b = sigo() && peli == 1 && await trae(`v/sale_${n}.mp4`, sigo); if (b && sigo()) { await Rollo.carga('vta', b); if (fase == 'adentro' && !vuelta) Rollo.apresta(DUR); window.Mide && Mide.anota('vueltaLista', Mide.desde()); } } catch (e) { }
+  try { const b = sigo() && peli == 1 && await trae(`v/sale_${n}.mp4`, sigo); while (fase == 'vuela' || V.vl) await new Promise(r => setTimeout(r, 200)); if (b && sigo()) { await Rollo.carga('vta', b); if (fase == 'adentro' && !vuelta) { B.classList.remove('rueda'); Rollo.apresta(DUR); } window.Mide && Mide.anota('vueltaLista', Mide.desde()); } } catch (e) { }
 }
 let quiso = 0; function espera() { if (quiso && peli) { quiso = 0; ent.textContent = 'Entrar a las canchas'; return arranca(VEL); } if (quiso) ent.textContent = `Cargando ${Math.round((1 - falta) * 100)}%`; }
 // las fotos del giro: primero las de la luz que hace falta; la otra se baja solo si se elige un turno de esa luz
-function cargaLuz() { const f = fmt, m = quiereDia ? 'd' : 'n'; return Giro.sirve ? Giro.carga(f, m, dibuja).then(() => { calienta(f + m); dibuja(); }, () => 0) : null; }
+function cargaLuz() { const f = fmt, m = quiereDia ? 'd' : 'n'; return Giro.sirve ? Giro.carga(f, m, dibuja, fase == 'adentro' ? (V.k - Giro.CERO) / Giro.PASO : 9.4).then(() => { calienta(f + m); dibuja(); }, () => 0) : null; }
 // el primer dibujo en 3D es el más lento: se hace de antemano, sin que se vea, así al llegar ya está en marcha
-let tibio = ''; function calienta(q) { if (Giro.simple || tibio == q || fase != 'ini') return; tibio = q; letras(); const k = V.k, d = V.dia, L = [DUR - .45, DUR - .3, DUR - .15, DUR].map(kDe).concat(66, PASEO[fmt]); let i = 0; const e = () => { if (fase != 'ini') return; V.dia = q[1] == 'd' ? 1 : 0; V.k = L[i++]; const ul = i > L.length - 2, ar = Giro.arr[2]; if (ul) { est.forEach(e => { e[3] = 1; e[0] = 1; }); Giro.arr[2] = 1; } pinta1(); if (ul) { est.forEach(e => e.fill(0)); Giro.arr[2] = ar; } V.k = k; V.dia = d; if (i < L.length) requestAnimationFrame(e); }; requestAnimationFrame(e); }
+let tibio = ''; function calienta(q) { if (Giro.simple || tibio == q || fase != 'ini') return; tibio = q; letras(); const k = V.k, d = V.dia, L = [P0, 6.7, P1].map(kC).concat(56, 66, PASEO[fmt]); let i = 0; const e = () => { if (fase != 'ini') return; V.dia = q[1] == 'd' ? 1 : 0; V.k = L[i++]; const ul = i > L.length - 2, ar = Giro.arr[2]; if (ul) { est.forEach(e => { e[3] = 1; e[0] = 1; }); Giro.arr[2] = 1; } pinta1(); if (ul) { est.forEach(e => e.fill(0)); Giro.arr[2] = ar; } V.k = k; V.dia = d; if (i < L.length) requestAnimationFrame(e); }; requestAnimationFrame(e); }
+// con la cámara quieta se va dejando a mano la otra luz: en compu, entera; en el celu, solo las fotos de donde está la cámara
+let otr = ''; function otraLuz() { const m = quiereDia ? 'n' : 'd', q = fmt + m, i = (V.k - Giro.CERO) / Giro.PASO; if (Giro.simple || !Giro.sirve || otr == q || (navigator.connection && navigator.connection.saveData)) return; otr = q;
+  if (fmt == 'h' && (navigator.deviceMemory || 8) >= 8) return void Giro.carga(fmt, m, null, i).catch(() => 0);
+  const L = [`g/${q}_f.webp`]; if (fmt == 'v') L.push(`g/${q}_b.webp`); for (const j of [Math.floor(i), Math.ceil(i)]) { const p = String(tope(j, 0, CLA[fmt][m].n - 1)).padStart(2, '0'); L.push(`g/${q}_${p}.webp`, `g/${q}_${p}o.webp`); } (async () => { for (const u of L) try { await (await fetch(u, { priority: 'low' })).blob(); } catch (e) { } })(); }
 const planea = () => { if (fase == 'ini') filma(); else cargaLuz(); };
 Giro.perdio = () => location.reload();
 
 /* ---------- la entrada ---------- */
-const DUR = Rollo.DUR, VEL = 1, tabla = (L, t) => { const x = tope(t * 60, 0, CLA.cua - 1) / CLA.paso, i = Math.min(L.length - 2, Math.floor(x)); return mez(L[i], L[i + 1], x - i); }, uDe = t => tabla(CLA.u, t), kDe = t => tabla(CLA.k, t - .5 / 60);
+const DUR = Rollo.DUR, VEL = 1, tabla = (L, t) => { const x = tope(t * 60, 0, CLA.cua - 1) / CLA.paso, i = Math.min(L.length - 2, Math.floor(x)); return mez(L[i], L[i + 1], x - i); }, uDe = t => tabla(CLA.u, t), kDe = t => tabla(CLA.k, t - .5 / 60), kC = c => tabla(CLA.k, c);
+// el cruce: entre P0 y P1 la filmación y el 3D muestran lo mismo. El 3D aparece de a poco encima, según por dónde va, para los dos lados
+const P0 = 6.47, P1 = 6.93, VK = CLA.rit * 60; let des = 0, alf = 0, tS = 0;
 let yendo = 0, tFue = -1e4, solo = 0, ges = null, vuelta = 0, tq = 0, bloW = 0, uW = 0; // solo: va sin el dedo. ges: el gesto en curso. vuelta: está dejando las canchas para subir
-function pasa(f) { if (f == fase) return; fase = f; B.classList.toggle('vuela', f == 'vuela'); B.classList.toggle('adentro', f == 'adentro'); B.classList.toggle('listo', f == 'adentro'); B.classList.toggle('ini', f != 'adentro'); document.documentElement.classList.toggle('ini', f != 'adentro'); }
+function pasa(f) { if (f == fase) return; fase = f; B.classList.toggle('vuela', f == 'vuela'); B.classList.toggle('adentro', f == 'adentro'); B.classList.toggle('listo', f == 'adentro'); if (f != 'adentro') { suelto(0); B.classList.remove('posa'); } }
+const suelto = si => { for (const e of [B, document.documentElement]) e.classList.toggle('ini', !si); };
+// un solo movimiento de cámara, de un punto con su velocidad a otro con la suya, sin frenar en el medio
+const vuelo = (t, k1, v0, v1, T, z1, fin) => { V.meta = null; V.w = 0; V.vl = { t0: t, k0: V.k, k1, a: v0 * T, b: v1 * T, T, z0: V.z, z1, fin }; };
+// ya casi quieta la cámara: recién ahí aparecen los colores, los números y el panel
+function muestra(n) { if (V.ui < n) V.ui = n; if (n < 2 || !B.classList.contains('posa')) return; suelto(1); B.classList.remove('posa');
+  if (!V.vio && fase == 'adentro' && !vuelta) { V.vio = 1; aviso(matchMedia('(pointer:fine)').matches ? 'Arrastrá para girar' : 'Deslizá de costado para girar'); setTimeout(() => fase == 'adentro' && $('pis').classList.remove('ve'), 5200); } }
 function entra(directo) { if (fase != 'ini') return; if (directo && quieto) return llega(); if (!peli) { quiso = 1; return espera(); } arranca(VEL); }
 function arranca(v) { // v: velocidad si va sola; 0 si la lleva el dedo
   if (fase != 'ini') return; if (peli == 'no') return llega(); solo = v; Rollo.meta = v ? DUR : 0; pasa('vuela'); requestAnimationFrame(() => requestAnimationFrame(() => fase == 'vuela' && B.classList.add('rueda'))); requestAnimationFrame(sigue);
 }
 // el final de la filmación y las fotos del giro muestran lo mismo en el mismo momento: se pasa de una a la otra en movimiento, sin frenar
 const luzF = () => cual[1] == 'd' ? 1 : 0;
-function junta(p) { const ok = p > DUR - (Giro.simple ? .04 : .48) && Giro.sirve && Giro.puede(cual, V.k); if (ok && Giro.libre()) { V.dia = luzF(); pinta1(); } B.classList.toggle('hay', ok && p > DUR - (Giro.simple ? .02 : .22)); }
+function junta(p, t, dt) {
+  if (!Giro.simple) {
+    const c = Rollo.visto(t), k = Math.max(kC(c) + des, 20), a = suave(tope((c - P0) / (P1 - P0))), ok = a > 0 && Giro.sirve && Giro.puede(cual, k); des *= Math.exp(-dt / .09); V.k = k;
+    alf = !ok ? 0 : a > alf ? Math.min(a, alf + dt / .16) : a; if (ok && Giro.libre()) { V.dia = luzF(); pinta1(); } Giro.c.style.opacity = alf.toFixed(3); return alf >= 1;
+  }
+  const ok = p > DUR - (Giro.simple ? .04 : .48) && Giro.sirve && Giro.puede(cual, V.k); if (ok && Giro.libre()) { V.dia = luzF(); pinta1(); } B.classList.toggle('hay', ok && p > DUR - .02); return false; }
 function sigue(t) {
-  if (fase != 'vuela' || yendo) return; const p = Rollo.paso(t, solo, ges && ges.on), m = Rollo.meta; V.u = uDe(p); V.k = kDe(p); junta(p); if (fmt == 'v' || R.w > W + 1) { if (R.w > W + 1) ubica(); encuadra(); }
-  if (m > DUR - .05 && p > DUR - .06) return llega(); if (m < .03 && p < .035 && !(ges && ges.on)) return inicio();
+  if (fase != 'vuela' || yendo) return; const p = Rollo.paso(t, solo, ges && ges.on), m = Rollo.meta, dt = tope((t - tS) / 1000, 0, .05); tS = t; V.u = uDe(p); V.k = kDe(p); const ya = junta(p, t, dt); if (fmt == 'v' || R.w > W + 1) { if (R.w > W + 1) ubica(); encuadra(); }
+  if (ya && m > DUR - .05) return llega(t); if (m > DUR - .05 && p > DUR - .06) return llega(); if (m < .03 && p < .035 && !(ges && ges.on)) return inicio();
   if (solo || Math.abs(m - p) > .03 || (ges && ges.on)) { tq = t; B.classList.remove('para'); } else if (t - tq > 900 && !B.classList.contains('para')) { B.classList.add('para'); aviso('Seguí deslizando, o tocá y te llevo', H * .84); }
   requestAnimationFrame(sigue);
 }
 function inicio() { // de vuelta en el logo
-  Rollo.apresta(0); for (const e of est) e.fill(0); V.k = kDe(0); V.u = 0; encuadra(); solo = 0; B.classList.remove('rueda', 'para', 'hay', 'gira'); $('pis').classList.remove('ve'); pasa('ini'); filma();
+  Rollo.apresta(0); des = alf = 0; Giro.c.style.opacity = ''; for (const e of est) e.fill(0); V.k = kDe(0); V.u = 0; encuadra(); solo = 0; B.classList.remove('rueda', 'para', 'hay', 'gira'); $('pis').classList.remove('ve'); pasa('ini'); filma();
 }
-function llega() { // las fotos toman el lugar del último cuadro, sin que se note
+function llega(cr) { // cr: viene del cruce, ya se ve el 3D y la cámara sigue con la velocidad que traía. Si no, espera las fotos en el último cuadro
   if (yendo) return; yendo = 1; Rollo.meta = DUR;
-  const tasa = Rollo.tasa(); window.Mide && Mide.anota('pelicula', Rollo.calidad()); Rollo.frena(); B.classList.remove('para'); solo = 0; bloW = performance.now() - uW < 400;
-  const ti = performance.now(), mp = cual[1], m = Giro.puede && Giro.puede(fmt + mp, INI) ? mp : quiereDia ? 'd' : 'n', p = Rollo.pos(), vi_ = p > DUR - .5, ra = vi_ ? tope(tasa, 0, 2) : 0; for (const e of est) e.fill(0);
-  V.u = 190; V.z = 0; V.k = quieto ? PASEO[fmt] : vi_ ? kDe(p) : INI; V.meta = null; V.vel = 0; V.dia = m == 'd' ? 1 : 0; ubica(); encuadra();
-  const va = de => { yendo = 0; window.Mide && Mide.anota('esperaFotos', Math.round(performance.now() - ti)); if (!quieto && !V.fijo) { V.vel = de || Giro.simple ? 0 : ra * CLA.rit * 60; V.w = 2.4; V.meta = parada(PASEO[fmt]); } pinta1(); B.classList.add('hay'); if (Y && !quieto) { B.classList.add('posa'); setTimeout(() => B.classList.remove('posa'), 1050); } pasa('adentro'); cajon(); dibuja(); setTimeout(() => { if (fase == 'adentro' && !vuelta) { B.classList.remove('rueda'); peli == 1 && Rollo.apresta(DUR); } }, 1900); if (!V.vio) { V.vio = 1; aviso(matchMedia('(pointer:fine)').matches ? 'Arrastrá para girar' : 'Deslizá de costado para girar'); setTimeout(() => fase == 'adentro' && $('pis').classList.remove('ve'), 5200); } };
+  const tasa = cr ? Rollo.real() : 0; window.Mide && Mide.anota('pelicula', Rollo.calidad()); Rollo.frena(); B.classList.remove('para'); solo = 0; bloW = performance.now() - uW < 400;
+  const ti = performance.now(), mp = cual[1], m = Giro.puede && Giro.puede(fmt + mp, INI) ? mp : quiereDia ? 'd' : 'n', ra = tope(tasa, 0, 2); for (const e of est) e.fill(0);
+  V.u = 190; V.z = 0; if (!cr) V.k = quieto ? PASEO[fmt] : INI; V.meta = V.vl = null; V.vel = 0; V.ui = 0; V.dia = m == 'd' ? 1 : 0; ubica(); encuadra();
+  const va = () => {
+    yendo = 0; window.Mide && Mide.anota('esperaFotos', Math.round(performance.now() - ti)); pinta1(); Giro.c.style.opacity = ''; B.classList.add('hay', 'posa'); pasa('adentro'); let T = 0;
+    if (!quieto && !V.fijo && PASEO[fmt] != V.k) { const D = PASEO[fmt] - V.k, v0 = cr ? Math.max(0, ra) * VK : 0; T = tope(2.1 * D / Math.max(v0, 1), 1.1, 2.5); vuelo(cr || performance.now(), PASEO[fmt], v0, 0, T, 1, () => muestra(2)); } else muestra(2);
+    dibuja(); setTimeout(() => { if (fase == 'adentro' && !vuelta && !V.vl) { B.classList.remove('rueda'); peli == 1 && Rollo.apresta(DUR); otraLuz(); } }, T * 1000 + 500);
+  };
   if (!Giro.sirve || Giro.puede(fmt + m, V.k)) return va(); let n = 0; cargaLuz(); const e = () => Giro.puede(fmt + m, V.k) || ++n > 600 ? va(1) : setTimeout(e, 50); e();
 }
 // dejar las canchas: la cámara vuelve al punto donde terminó la entrada y desde ahí se recorre al revés
 function sube(v) {
   if (fase != 'adentro' || V.lim || vuelta) return; if (quieto || peli != 1 || cual[0] != fmt) { Rollo.frena(); return inicio(); }
-  vuelta = 1; solo = v; arr = null; esc.classList.remove('ag'); if (C) { C = null; enfoca(0); pinta(); } $('pis').classList.remove('ve'); B.classList.add('gira'); Rollo.apresta(DUR); if (v) Rollo.meta = 0; V.pas = null; V.meta = INI; V.w = 12; V.z0 = 1; dibuja();
-  const t0 = performance.now(), e = () => { const t = performance.now() - t0; if (t < 90 || (t < (Y ? 620 : 420) && (Math.abs(V.k - INI) > .25 || (Y && V.z > .01)))) return requestAnimationFrame(e); B.classList.add('rueda'); requestAnimationFrame(() => requestAnimationFrame(() => { vuelta = 0; V.w = 0; V.z = V.z0 = 0; V.meta = null; ubica(); encuadra(); pasa('vuela'); B.classList.remove('gira'); sigue(performance.now()); })); }; e();
+  vuelta = 1; solo = v; arr = null; V.pas = null; esc.classList.remove('ag'); if (C) { C = null; enfoca(0); pinta(); } $('pis').classList.remove('ve'); B.classList.add('gira'); B.classList.remove('posa'); cajon(); Rollo.apresta(DUR); if (v) Rollo.meta = 0;
+  // la cámara toma velocidad y, sin parar, la filmación al revés sigue con esa misma velocidad
+  const D = V.k - INI, r = v || 1.25, sig = D > 4 && !Giro.simple, T = Math.max(sig ? tope(1.5 * D / (r * VK), .45, 1.1) : tope(Math.abs(D) / 30, .06, 1.2), V.dia != luzF() ? .95 : 0);
+  const pasa_ = () => { if (!vuelta) return; vuelta = 0; V.vl = null; V.z = 0; const n = performance.now(); des = Giro.simple ? 0 : tope(V.k - kC(Rollo.visto(n)), -9, 9); alf = 1; if (!Giro.simple) Giro.c.style.opacity = 1; ubica(); encuadra(); B.classList.add('rueda'); tS = n; pasa('vuela'); B.classList.remove('gira', 'hay'); requestAnimationFrame(sigue); };
+  vuelo(performance.now(), INI, V.vel, sig ? -r * VK : 0, T, 0, pasa_); V.vl.antes = sig ? .07 : 0; dibuja();
 }
 addEventListener('scroll', () => { if (scrollY > 1) tFue = performance.now(); }, { passive: true }); // recién llegó arriba: ese impulso no cuenta
 const PASADA = 2.8, arriba = () => scrollY <= 1 && !dl.open; // cuántos segundos de filmación recorre un dedo de punta a punta de la pantalla
@@ -142,14 +167,19 @@ function paso(t) {
   if (fase != 'adentro') { corre_ = false; return; }
   const dr = t - ant, dt = Math.min(.1, dr / 1000); ant = t; let otra = false; if (window.Mide && (arr && arr.m || V.vel || V.pas)) Mide.giro(dr);
   if (V.pas) { V.k = Giro.CERO + (V.pas.u - Giro.CERO) / 2 * (1 - Math.cos((t - V.pas.t) / 1000 * V.pas.w + V.pas.f)); otra = sucio = true; }
-  else if (arr) { if (arr.m && arr.o != null && arr.o != V.k) { V.k += (arr.o - V.k) * (1 - Math.exp(-dt * 24)); if (Math.abs(arr.o - V.k) < .004) V.k = arr.o; else otra = true; sucio = true; } }
+  else if (arr && arr.m) { if (arr.o != null && arr.o != V.k) { V.k += (arr.o - V.k) * (1 - Math.exp(-dt * 24)); if (Math.abs(arr.o - V.k) < .004) V.k = arr.o; else otra = true; sucio = true; } }
+  else if (V.vl) {
+    const q = V.vl, x = tope((t - q.t0) / 1000 / q.T), D = q.k1 - q.k0, k0 = V.k, y = x * x * x; V.k = q.k0 + q.a * x + y * ((10 * D - 6 * q.a - 4 * q.b) + x * ((-15 * D + 8 * q.a + 7 * q.b) + x * (6 * D - 3 * q.a - 3 * q.b)));
+    if (dr > 1) V.vel = (V.k - k0) / dr * 1000; V.z = q.z0 + (q.z1 - q.z0) * suave(x); if (!vuelta) { if (x > .3) muestra(1); if (x > .46) muestra(2); } otra = sucio = true;
+    if (x >= 1 || (q.antes && (1 - x) * q.T <= q.antes)) { if (x >= 1) { V.vel = 0; V.vl = null; } q.fin(); if (fase != 'adentro') { corre_ = false; return; } }
+  }
   else if (V.meta != null) { const w = V.w || 5.2, x = V.k - V.meta, c = V.vel + w * x, e = Math.exp(-w * dt); V.k = tope(V.meta + (x + c * dt) * e, Giro.CERO, Math.max(ultimo(), V.meta)); V.vel = (V.vel - w * c * dt) * e; if (Math.abs(V.k - V.meta) < .012 && Math.abs(V.vel) < .3) { V.k = V.meta; V.meta = null; V.vel = 0; V.w = 0; } otra = sucio = true; }
   else if (V.k > ultimo()) { V.meta = parada(ultimo()); otra = sucio = true; }
-  { const z = V.z0 || (V.lim && Y) ? 0 : 1; if (V.z != z) { V.z = quieto ? z : hacia(V.z, z, dt / (V.z0 ? Y ? .5 : .34 : 1.9)); otra = sucio = true; } }
-  const di = quiereDia ? 1 : 0; if (V.dia != di) { if (!Giro.sirve || Giro.puede(fmt + (di ? 'd' : 'n'), tope(V.k, Giro.CERO, ultimo()))) { V.dia = quieto ? di : hacia(V.dia, di, dt / .9); sucio = otra = true; } }
+  if (!V.vl) { if (V.ui < 2 && !vuelta) muestra(2); const z = vuelta || (V.lim && Y) ? 0 : 1; if (V.z != z) { V.z = quieto ? z : hacia(V.z, z, dt / 1.9); otra = sucio = true; } }
+  const di = vuelta ? luzF() : quiereDia ? 1 : 0; if (V.dia != di) { if (!Giro.sirve || Giro.puede(fmt + (di ? 'd' : 'n'), tope(V.k, Giro.CERO, ultimo()))) { V.dia = quieto ? di : hacia(V.dia, di, dt / .9); sucio = otra = true; } }
   if ((V.dia < .5) != V.ns) { V.ns = V.dia < .5; B.classList.toggle('dia', !V.ns); }
   // lo pintado sobre el césped cambia de a poco: la cancha ocupada se tiñe de punta a punta
-  [1, 2, 3, 4].forEach((c, i) => { const q = [V.lim || ONM[i] ? 0 : 1, V.lim ? 0 : CEM[i] ? 1 : 0, V.sel == c ? 1 : !V.lim && (V.hov == c || INV[i]) ? .42 : 0, V.lim ? 0 : 1]; q.forEach((v, j) => { if (est[i][j] != v) { est[i][j] = quieto ? v : hacia(est[i][j], v, dt / (j ? .22 : .55)); otra = sucio = true; } }); });
+  [1, 2, 3, 4].forEach((c, i) => { const nd = V.lim || vuelta || V.ui < 1, q = [nd || ONM[i] ? 0 : 1, nd ? 0 : CEM[i] ? 1 : 0, V.sel == c ? 1 : !V.lim && (V.hov == c || INV[i]) ? .42 : 0, nd ? 0 : 1]; q.forEach((v, j) => { if (est[i][j] != v) { est[i][j] = quieto ? v : hacia(est[i][j], v, dt / (V.vl && !vuelta ? .8 : j ? .22 : .55)); otra = sucio = true; } }); });
   { const a = V.meta != null ? V.meta : V.k; $('gi').disabled = a <= Giro.CERO + .5; $('gd').disabled = a >= ultimo() - .5; }
   if (sucio && Giro.libre && !Giro.libre()) otra = true; else if (sucio) { sucio = false; pinta1(); if (orienta(dt)) sucio = otra = true; }
   if (otra || sucio) requestAnimationFrame(paso); else corre_ = false;
@@ -158,11 +188,11 @@ function paso(t) {
 /* ---------- girar y tocar ---------- */
 let vuelve = 0;
 esc.addEventListener('pointerdown', e => { if (fase != 'adentro' || vuelta || e.target.closest('.pin') || arr) return; arr = { x0: e.clientX, k: V.k, v: 0, t: e.timeStamp, id: e.pointerId }; });
-addEventListener('pointermove', e => { if (!arr || e.pointerId != arr.id || V.lim || vuelta) return; const dx = e.clientX - arr.x0; if (Math.abs(dx) > 6 && !arr.m) { arr.m = 1; arr.x0 = e.clientX; arr.k = arr.o = V.k; V.meta = null; V.vel = 0; V.w = 0; esc.classList.add('ag'); B.classList.add('gira'); clearTimeout(vuelve); cajon(); $('pis').classList.remove('ve'); } if (!arr.m) return; const k = tope(arr.k - (e.clientX - arr.x0) * 72 / Math.min(W, 900), Giro.CERO, ultimo()), d = Math.max(1, e.timeStamp - arr.t); arr.v = arr.v * .6 + (k - arr.o) / d * 1000 * .4; arr.o = k; arr.t = e.timeStamp; dibuja(); });
+addEventListener('pointermove', e => { if (!arr || e.pointerId != arr.id || V.lim || vuelta) return; const dx = e.clientX - arr.x0; if (Math.abs(dx) > 6 && !arr.m) { arr.m = 1; arr.x0 = e.clientX; arr.k = arr.o = V.k; V.meta = V.vl = null; V.vel = 0; V.w = 0; esc.classList.add('ag'); B.classList.add('gira'); clearTimeout(vuelve); cajon(); $('pis').classList.remove('ve'); } if (!arr.m) return; const k = tope(arr.k - (e.clientX - arr.x0) * 72 / Math.min(W, 900), Giro.CERO, ultimo()), d = Math.max(1, e.timeStamp - arr.t); arr.v = arr.v * .6 + (k - arr.o) / d * 1000 * .4; arr.o = k; arr.t = e.timeStamp; dibuja(); });
 const suelta = e => { if (!arr || e.pointerId != arr.id) return; const a = arr; arr = null; esc.classList.remove('ag'); vuelve = setTimeout(() => B.classList.remove('gira'), 350); if (V.lim) return limpio(0); if (a.m) { const v = e.type == 'pointercancel' || e.timeStamp - a.t > 90 ? 0 : tope(a.v, -90, 90); V.vel = v; V.meta = parada(a.o + v * .38); window.Mide && Mide.anota(); return dibuja(); } dibuja(); if (e.type == 'pointercancel') return; cajon(); const q = esc.getBoundingClientRect(), c = donde(e.clientX - q.left, e.clientY - q.top); if (c) elige(c); };
 addEventListener('pointerup', suelta); addEventListener('pointercancel', suelta);
 // flechas para la compu: cada toque da un paso de vuelta
-function gira(n) { if (fase != 'adentro' || vuelta || V.lim) return; const b = V.meta != null ? V.meta : V.k; V.w = 3.2; V.meta = parada(tope(b + n * 24, Giro.CERO, ultimo())); $('pis').classList.remove('ve'); window.Mide && Mide.anota('flechas', 1); dibuja(); }
+function gira(n) { if (fase != 'adentro' || vuelta || V.lim) return; const b = V.meta != null ? V.meta : V.k; V.vl = null; V.w = 3.2; V.meta = parada(tope(b + n * 24, Giro.CERO, ultimo())); $('pis').classList.remove('ve'); window.Mide && Mide.anota('flechas', 1); dibuja(); }
 $('gi').onclick = () => gira(-1); $('gd').onclick = () => gira(1);
 esc.addEventListener('pointermove', e => { if (e.pointerType != 'mouse' || arr || fase != 'adentro' || V.lim) return; const q = esc.getBoundingClientRect(), c = donde(e.clientX - q.left, e.clientY - q.top), o = c && HO && elegibles(HO).includes(c) ? c : 0; if (o != V.hov) { V.hov = o; esc.style.cursor = o ? 'pointer' : ''; dibuja(); } });
 esc.addEventListener('pointerleave', () => { if (V.hov) { V.hov = 0; esc.style.cursor = ''; dibuja(); } });
@@ -170,8 +200,8 @@ function donde(x, y) { if (!Giro.inv) return 0; const [gx, gy] = pone(Giro.inv(P
 function enfoca(c) { V.sel = c || 0; dibuja(); }
 // Solo canchas: la cámara va y viene sola, sin nada encima
 function limpio(si) {
-  V.lim = si; B.classList.toggle('limpio', !!si); cajon(); if (C) { C = null; enfoca(0); pinta(); } const p = $('pis'); clearTimeout(V.tp);
-  if (si) { const u = ultimo(), a = (u - Giro.CERO) / 2, k = tope(V.k, Giro.CERO, u); V.vel = 0; V.meta = null; if (!quieto) V.pas = { u, t: performance.now(), w: Math.PI / (u / 10), f: Math.acos(tope(1 - (k - Giro.CERO) / a, -1, 1)) }; dibuja(); aCanchas(); aviso('Tocá para volver', H * .86); V.tp = setTimeout(() => p.classList.remove('ve'), 2600); }
+  muestra(2);   V.lim = si; B.classList.toggle('limpio', !!si); cajon(); if (C) { C = null; enfoca(0); pinta(); } const p = $('pis'); clearTimeout(V.tp);
+  if (si) { const u = ultimo(), a = (u - Giro.CERO) / 2, k = tope(V.k, Giro.CERO, u); V.vel = 0; V.meta = V.vl = null; if (!quieto) V.pas = { u, t: performance.now(), w: Math.PI / (u / 10), f: Math.acos(tope(1 - (k - Giro.CERO) / a, -1, 1)) }; dibuja(); aCanchas(); aviso('Tocá para volver', H * .86); V.tp = setTimeout(() => p.classList.remove('ve'), 2600); }
   else { if (V.pas) V.vel = (V.pas.u - Giro.CERO) / 2 * V.pas.w * Math.sin((performance.now() - V.pas.t) / 1000 * V.pas.w + V.pas.f); V.pas = null; V.meta = parada(V.k + V.vel * .38); p.classList.remove('ve'); dibuja(); }
 }
 
@@ -268,5 +298,5 @@ document.addEventListener('submit', e => { e.preventDefault(); const n = $('nom'
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; scrollTo(0, 0);
 F = iso(new Date()); if (!mejor()) F = masDias(F, 1); HO = mejor(); fmt = ''; mide(1); pinta();
 let tm = 0; addEventListener('resize', () => { clearTimeout(tm); tm = setTimeout(() => mide(), 120); });
-window.__v = V; V.kDe = kDe; V.letras = () => { Pintado.borra(); letras(); dibuja(); }; V.pon = k => { V.k = k; V.meta = null; V.vel = 0; dibuja(); }; V.px = c => [[-10, -5], [10, -5], [10, 5], [-10, 5]].map(([a, b]) => px(P, PO[c][0] + a, PO[c][1] + b)); V.fin = () => { if (fase != 'adentro') { pasa('vuela'); llega(); } else scrollTo(0, 0); };
+window.__v = V; V.kDe = kDe; V.letras = () => { Pintado.borra(); letras(); dibuja(); }; V.pon = k => { V.k = k; V.meta = V.vl = null; V.vel = 0; dibuja(); }; V.px = c => [[-10, -5], [10, -5], [10, 5], [-10, 5]].map(([a, b]) => px(P, PO[c][0] + a, PO[c][1] + b)); V.fin = () => { if (fase != 'adentro') { pasa('vuela'); llega(); } else scrollTo(0, 0); };
 }

@@ -9,7 +9,7 @@
 @font-face{font-family:Jost;font-weight:400;src:url(f/jost-400.woff2);font-display:swap}@font-face{font-family:Jost;font-weight:500;src:url(f/jost-500.woff2);font-display:swap}@font-face{font-family:Jost;font-weight:600;src:url(f/jost-600.woff2);font-display:swap}@font-face{font-family:Montserrat;font-weight:400;src:url(f/montserrat-400.woff2);font-display:swap}@font-face{font-family:Montserrat;font-weight:500;src:url(f/montserrat-500.woff2);font-display:swap}
 :root{color-scheme:dark;--nr:5 10 18;--n2:#0c141f;--l:#f4f0e6;--s:#b9c3ce;--c:#ffd3a1;--r:rgb(244 240 230/.26);--b:#f4f0e6;--bl:#0a111a;--er:#ffa3b6}
 body.dia{color-scheme:light;--nr:238 242 245;--n2:#fff;--l:#0d1b2c;--s:#44546a;--c:#a8430f;--r:rgb(13 27 44/.26);--b:#10356c;--bl:#fff;--er:#a3123a}
-*{box-sizing:border-box;min-width:0}html{background:#050a12}
+*{box-sizing:border-box;min-width:0}html{background:#050a12;scrollbar-width:none}html::-webkit-scrollbar{display:none}
 body{--n:rgb(var(--nr));margin:0;background:var(--n);color:var(--l);font:17px/1.5 Jost,system-ui,sans-serif;overflow-x:clip;transition:background-color 1.2s,color .7s}
 h1,h2,h3{font-family:Jost,system-ui,sans-serif;font-weight:600;line-height:1.08;letter-spacing:-.01em;margin:0;text-wrap:balance}p{margin:0}
 button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;min-height:44px}a{color:inherit}
@@ -22,7 +22,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;bo
 #rec{position:relative;background:#0a1626}#fijo{position:relative;--bj:0px;height:100vh;height:calc(var(--sv,100svh) + var(--bj));min-height:480px;overflow:hidden;background:#07101d}.ini{overflow:hidden;overscroll-behavior:none}.ini #esc{touch-action:none}
 #esc{position:absolute;inset:0;overflow:hidden;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}#esc.ag{cursor:grabbing}body:not(.adentro) #esc{cursor:pointer}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block}#vi,#vr,#po{position:absolute;left:0;top:0;max-width:none;object-fit:fill;pointer-events:none;will-change:transform}#vi,#vr{opacity:0}.rueda #vi.va,.rueda #vr.va{opacity:1}#luz{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 38%,rgb(0 156 203/.20),rgb(0 156 203/0) 46%);animation:late 4.6s ease-in-out infinite alternate}.vuela #luz,.adentro #luz{display:none}@keyframes late{from{opacity:.15}to{opacity:1}}
-#gl{opacity:0;transition:opacity .45s}.hay #gl{opacity:1}.vuela #gl{transition-duration:.16s}
+#gl{opacity:0;transition:opacity .45s}.hay #gl{opacity:1}.vuela #gl{transition:none}
 #som{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .7s;background:linear-gradient(rgb(var(--nr)/.62),rgb(var(--nr)/0) 13%,rgb(var(--nr)/0) 74%,rgb(var(--nr)/.7))}.listo #som{opacity:1}
 .pin{position:absolute;left:0;top:0;opacity:0;pointer-events:none;transition:opacity .35s,background-color .25s,color .25s;line-height:1;will-change:transform;display:flex;align-items:center;gap:6px;min-height:34px;padding:0 11px 1px 10px;border-radius:4px;background:#0c2f63;color:#fff;box-shadow:0 2px 5px rgb(0 0 0/.35),0 8px 22px rgb(0 0 0/.3);font-weight:600;font-size:15px;white-space:nowrap}.listo .pin:focus-visible{opacity:1}.pin.oc:not(.ce) em{display:none}.pin.oc:not(.ce){padding:0 11px 1px}
 .pin i{position:absolute;left:calc(50% - 1px);top:100%;width:2px;height:var(--t,30px);background:#fff;opacity:.75}.pin b{font:600 18px/1 Jost,sans-serif}.pin span{display:contents}.pin em{font-style:normal}@media(max-width:899px){.pin{min-height:32px;font-size:14.5px;padding:0 10px 1px 9px;gap:6px}.pin b{font-size:17px}.pin.oc{padding:0 10px}.pin.oc em{display:none}.pin::before{inset:-6px}}.pin::before{content:"";position:absolute;inset:-4px}
@@ -40,7 +40,8 @@ header{position:absolute;inset:0 0 auto;z-index:3;display:flex;justify-content:s
 .fle{position:absolute;z-index:3;top:46%;width:52px;height:52px;border-radius:50%;background:rgb(var(--nr)/.62);color:var(--l);display:none;place-content:center;opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s,background-color .2s,transform .14s}.fle:active{transform:scale(.94)}.fle:disabled{opacity:.28!important;cursor:default}#gi{left:32px}#gd{right:32px}@media(min-width:900px) and (hover:hover){.fle{display:grid}.fle:not(:disabled):hover{background:rgb(var(--nr)/.92)}}.listo .fle{opacity:1;visibility:visible}.gira .fle,.limpio .fle,.listo.gira .fle{opacity:0;visibility:hidden}
 #pan{position:absolute;inset:auto 0 var(--bj);z-index:3;padding:0 10px 10px;pointer-events:none}
 header,#pan{opacity:0;visibility:hidden;transition:opacity .7s,visibility .7s}.listo header,.listo #pan{opacity:1;visibility:visible}
-/* iPhone: el panel espera a que las canchas terminen de acomodarse */.posa #pan{opacity:0;visibility:hidden}.posa #pis.ve{opacity:0}
+/* el panel espera a que la cámara casi pare. Mientras tanto ya está dibujado, invisible, para que al aparecer no cueste nada */
+header,#pan,#som{will-change:opacity}.vuela header,.vuela #pan,.posa header,.posa #pan{visibility:visible;opacity:.002}.vuela header *,.vuela #pan *,.posa header *,.posa #pan *{pointer-events:none!important}.posa #som,.posa #pis.ve{opacity:0}.posa .fle{opacity:0!important;visibility:hidden}
 /* al girar, o en "Solo canchas", no queda nada encima */
 .gira header,.gira #pan,.limpio header,.limpio #pan{opacity:0;visibility:hidden;transition-duration:.25s}.gira .pin,.limpio .pin,.gira #som,.limpio #som{opacity:0;pointer-events:none}.gira .pin{transition-duration:.12s}
 .oc_{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -93,9 +94,9 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:7px}legend{font-weight:500
 <script src="camaras.js"></script>
 <script src="claves.js"></script>
 <script src="club.js"></script>
-<script src="giro.js"></script>
-<script src="rollo.js"></script>
+<script src="giro.js?v=1231c"></script>
+<script src="rollo.js?v=1231c"></script>
 <script src="pintado.js"></script>
-<script src="canchas.js?v=1231b"></script>
+<script src="canchas.js?v=1231c"></script>
 <script src="musica.js"></script>
 </body></html>
