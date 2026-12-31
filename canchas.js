@@ -22,7 +22,7 @@ const med = (m, k) => { const o = enK(k, m); let a = 9, b = -9; for (const c of 
 function ubica() {
   const a = G.w / G.h; let w, h, x, y;
   if (fmt == 'v') { // en pantallas muy finitas la filmación se recorta a los costados; al llegar se aleja hasta que entran las cuatro canchas
-    const w0 = Math.max(W, H * ESV.a), h0 = w0 / a, y0 = Math.max(H * .42 - h0 * .44, H - h0) - H * .075, h1 = W / a, y1 = Math.max(H * .345 - h1 * .44, H - 250 - h1), z = suave(V.z); w = mez(w0, W, z); h = w / a; x = (W - w) / 2; y = w0 > W + 6 ? mez(y0, y1, z) : y0; }
+    const w0 = Math.max(W, H * ESV.a), h0 = w0 / a, y0 = Math.max(H * .42 - h0 * .44, H - h0) - H * .075, h1 = W / a, y1 = Math.max(H * .345 - h1 * .44, H - 250 - h1, Math.min((W < 900 ? 90 : 150) - h1 * .267, H - 288 - h1 * .53)), z = suave(V.z); w = mez(w0, W, z); h = w / a; x = (W - w) / 2; y = w0 > W + 6 ? mez(y0, y1, z) : y0; }
   else { w = Math.max(W, H * a); h = w / a; y = (H - h) * (H < 520 ? 1 : .72); x = w > W + 1 ? tope(W / 2 - med(V.dia >= .5 ? 'd' : 'n', V.k) * w, W - w, 0) : (W - w) / 2; }
   R = { x: Math.round(x * E) / E, y: Math.round(y * E) / E, w, h };
 }
