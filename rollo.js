@@ -13,8 +13,9 @@ const Rollo = window.Rollo = (() => {
   // qué momento de la filmación se está viendo de verdad en la pantalla (no el que dice el reproductor, que va hasta dos cuadros adelantado)
   F.visto = t => {
     const s = act == ida ? 1 : -1, dt = tope(t - tv, 0, 50); if (dt > 2) hz += (tope(dt, 4, 17) - hz) * .1; tv = t; const r = act.paused || !med || !med.vivo ? 0 : tasa; // recién cuando apareció el primer cuadro nuevo se cuenta que está andando
-    const x = med && med.v == act ? med.c + (r ? s * (tope(t + hz - med.te, 0, 60) / 1000 * r - .5 / 60) : 0) : F.pos() - s * .5 / 60;
-    if (con == null || Math.abs(x - con) > .12) con = x; else { con += s * r * dt / 1000; con += (x - con) * .22; } return con;
+    const des = !act.paused && tasa && !(med && med.v == act && med.vivo); // ya corre pero todavía no avisó ningún cuadro
+    const x = des ? F.pos() - s * .02 : med && med.v == act ? med.c + (r ? s * (tope(t + hz - med.te, 0, 60) / 1000 * r - .5 / 60) : 0) : F.pos() - s * .5 / 60;
+    const an = con, va = des || r; if (con == null || Math.abs(x - con) > (va ? .35 : .12)) con = x; else { con += s * (des ? tasa : r) * dt / 1000; con += (x - con) * .22; if (va) con = s > 0 ? Math.max(con, an) : Math.min(con, an); } return con;
   };
   F.real = () => med && med.vivo ? Math.min(vr, tasa * 1.15) : tasa; // la velocidad con la que de verdad van pasando los cuadros
   F.frena = () => frena(1); let ur = 0, tu = 0; F.tasa = () => { const r = tasa || (performance.now() - tu < 700 ? ur : 0); return act == ida ? r : -r; }; // la última velocidad, aunque recién haya llegado al final
@@ -34,8 +35,8 @@ const Rollo = window.Rollo = (() => {
     if (v != act) { if (q > .03 || solo) cambia(v, p); else frena(); return p; }
     // la velocidad cambia de a poco, sin tirones, y nunca se pasa del punto. Ya cerca de las canchas no frena: sigue de largo hasta el 3D
     const cru = F.meta >= DUR - .001 && e > 0, obj = solo || (cru ? tope(tasa || 1, 1, 1.5) : tope(q * (toca ? 6 : 3.4), .16, 2)), dt = tope((t - ta) / 1000, 0, .05); ta = t;
-    sua = act.paused || !tasa ? (solo || Math.min(obj, .7)) : sua + (obj - sua) * (1 - Math.exp(-dt / (cru ? .3 : .11)));
-    corre(solo || cru ? sua : Math.min(sua, Math.max(.16, q * 8)), t); ur = tasa; tu = performance.now(); return p;
+    sua = act.paused || !tasa ? (solo || Math.min(obj, F.impulso || .7)) : sua + (obj - sua) * (1 - Math.exp(-dt / (cru ? .3 : .11)));
+    corre(solo || cru ? sua : Math.min(sua, Math.max(.16, q * 8)), t); ur = tasa; tu = performance.now(); F.impulso = 0; return p;
   };
   // el dedo empuja; nunca queda más adelante que "aire" segundos, así al soltar no sigue de largo
   F.mueve = (d, aire) => { const p = F.pos(); F.meta = tope(tope(F.meta + d, p - aire, p + aire), 0, DUR); if (d > 0 && F.meta > DUR - 1.1) F.meta = DUR; };

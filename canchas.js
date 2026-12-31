@@ -115,10 +115,10 @@ function llega(cr) { // cr: viene del cruce, ya se ve el 3D y la cámara sigue c
 // dejar las canchas: la cámara vuelve al punto donde terminó la entrada y desde ahí se recorre al revés
 function sube(v) {
   if (fase != 'adentro' || V.lim || vuelta) return; if (quieto || peli != 1 || cual[0] != fmt) { Rollo.frena(); return inicio(); }
-  vuelta = 1; solo = v; arr = null; V.pas = null; esc.classList.remove('ag'); if (C) { C = null; enfoca(0); pinta(); } $('pis').classList.remove('ve'); B.classList.add('gira'); B.classList.remove('posa'); cajon(); Rollo.apresta(DUR); if (v) Rollo.meta = 0;
+  vuelta = 1; solo = v; arr = null; V.pas = null; esc.classList.remove('ag'); if (C) { C = null; enfoca(0); pinta(); } $('pis').classList.remove('ve'); B.classList.add('gira', 'rueda'); B.classList.remove('posa'); cajon(); Rollo.apresta(DUR); if (v) Rollo.meta = 0;
   // la cámara toma velocidad y, sin parar, la filmación al revés sigue con esa misma velocidad
   const D = V.k - INI, r = v || 1.25, sig = D > 4 && !Giro.simple, T = Math.max(sig ? tope(1.5 * D / (r * VK), .45, 1.1) : tope(Math.abs(D) / 30, .06, 1.2), V.dia != luzF() ? .95 : 0);
-  const pasa_ = () => { if (!vuelta) return; vuelta = 0; V.vl = null; V.z = 0; const n = performance.now(); des = Giro.simple ? 0 : tope(V.k - kC(Rollo.visto(n)), -9, 9); alf = 1; if (!Giro.simple) Giro.c.style.opacity = 1; ubica(); encuadra(); B.classList.add('rueda'); tS = n; pasa('vuela'); B.classList.remove('gira', 'hay'); requestAnimationFrame(sigue); };
+  const pasa_ = () => { if (!vuelta) return; vuelta = 0; V.vl = null; V.z = 0; const n = performance.now(); des = Giro.simple ? 0 : tope(V.k - kC(Rollo.visto(n)), -9, 9); alf = 1; if (!Giro.simple) Giro.c.style.opacity = 1; ubica(); encuadra(); B.classList.add('rueda'); Rollo.impulso = r; tS = n; pasa('vuela'); B.classList.remove('gira', 'hay'); requestAnimationFrame(sigue); };
   vuelo(performance.now(), INI, V.vel, sig ? -r * VK : 0, T, 0, pasa_); V.vl.antes = sig ? .07 : 0; dibuja();
 }
 addEventListener('scroll', () => { if (scrollY > 1) tFue = performance.now(); }, { passive: true }); // recién llegó arriba: ese impulso no cuenta
