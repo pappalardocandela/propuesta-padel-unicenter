@@ -1,0 +1,85 @@
+// El giro alrededor de las canchas. Todas las fotos quedan cargadas en la placa antes de empezar, así que mientras se mueve
+// no se abre ni se baja nada: la imagen de cualquier ángulo se calcula entre las dos fotos vecinas.
+const Giro = window.Giro = (() => {
+  const c = document.getElementById('gl'), PASO = 6, CERO = 2; let g = null; const S = {}, F = { c, sirve: false, S, PASO, CERO };
+  try { g = c.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }); } catch (e) { }
+  if (!g) return F;
+  const VS = '#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  // prepara cada foto: color, y en el cuarto canal el brillo de la cancha pintada de ocupada
+  const F1 = `#version 300 es
+precision highp float;uniform sampler2D A,B;uniform vec2 tam,nu;uniform vec4 r;out vec4 o;void main(){vec2 u=gl_FragCoord.xy/tam;float y=nu.x+u.y*(nu.y-nu.x);vec2 q=(vec2(u.x,y)-r.xy)/r.zw;float a=(q.x<0.||q.y<0.||q.x>1.||q.y>1.)?0.:texture(B,q).r;o=vec4(texture(A,u).rgb,a);}`;
+  const F2 = `#version 300 es
+precision highp float;uniform sampler2D A,B,M,Z;uniform mat3 Q,SA,AB,W;uniform vec2 nu,at,bz,esc;uniform float t,al,lim,ti,alto,ver,na,hz;uniform vec4 pos[4],est[4];uniform vec3 bor;uniform sampler2D Lt;uniform vec4 arr;uniform vec4 mio;out vec4 o;
+vec2 v(vec3 q){return q.xy/q.z;}
+vec4 foto(sampler2D T,vec2 p){return texture(T,vec2(p.x,(p.y-nu.x)/(nu.y-nu.x)),-.55);}
+vec2 mov(vec2 p){p=clamp(p,vec2(.004),vec2(.996));vec2 q=(vec2(mod(ti,at.x),floor(ti/at.x)*2.)+p)/vec2(at.x,at.y*2.);return vec2(texture(M,q).r,texture(M,q+vec2(0.,1./(at.y*2.))).r)*255./127.*lim-128./127.*lim;}
+vec3 lejos(float k,vec2 p){p=clamp(p,vec2(.004),vec2(.996));return texture(Z,(vec2(mod(k,bz.x),floor(k/bz.x))+p)/bz).rgb;}
+float d(vec2 p){vec2 q=min(p,1.-p);return clamp(min(q.x,q.y)*50.+.02,.0002,1.);}
+float ss(float a,float b,float x){return smoothstep(a,b,x);}
+float lu(vec3 c){return dot(c,vec3(.299,.587,.114));}
+vec4 lejo(sampler2D T,vec2 p){return textureLod(T,vec2(p.x,(p.y-nu.x)/(nu.y-nu.x)),4.);}
+float azar(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+void main(){vec2 u=v(Q*vec3(gl_FragCoord.x,alto-gl_FragCoord.y,1.));u.y=min(u.y,1.);float yy=u.y;u.y=max(u.y,0.);
+vec2 a=v(SA*vec3(u,1.)),pa=a,pb=a;vec4 k;
+if(t>0.){vec2 m=mov(a);pa=a-t*m;pb=v(AB*vec3(a+(1.-t)*m,1.));float x=(1.-t)*d(pa),y=t*d(pb);k=mix(foto(A,pa),foto(B,pb),y/(x+y));}else k=foto(A,a);
+vec3 col=k.rgb;
+if(ver>.5){float f=yy*1800.,w=ss(0.,150.,f-254.)*(1.-ss(0.,66.,f-1126.));w=ss(.75,1.,w);vec3 z=mix(lejos(na,pa),lejos(min(na+1.,hz),pb),t);col=mix(z,col,w);}
+vec2 m=v(W*vec3(u,1.)),mx=dFdx(m),my=dFdy(m);vec2 e=max(fwidth(m),vec2(.002));
+for(int i=0;i<4;i++){vec2 q=m-pos[i].xy,b=abs(q);vec4 s=est[i];
+ if((s.x>.002||s.y>.002||s.z>.002||s.w>.002)&&max(e.x,e.y)<.9&&b.x<13.&&b.y<8.){vec2 z=vec2(10.12,5.12)-b;vec2 h=clamp(z/e+.5,0.,1.);float en=h.x*h.y;
+  if(s.x>.002){float pa2=clamp((-10.12+20.24*s.x-q.x)/e.x+.5,0.,1.);float L=k.a;float lb=dot(bor,vec3(.299,.587,.114));vec3 r=L<lb*1.25?bor*L/lb:mix(bor*1.25,vec3(.93,.90,.90),(L-lb*1.25)/(1.-lb*1.25));col=mix(col,r,en*pa2*ss(.008,.05,L));}
+  // el número y el estado van pintados en el césped: por debajo de rejas y jugadores, y con la luz que hay en ese lugar
+  if(arr.z>.002&&s.w>.002&&en>.002){vec2 up=arr.xy,de=vec2(-up.y,up.x);float fi=float(i);bool lar=abs(up.x)>.5;vec2 w2=vec2(dot(q,de),dot(q,up)),es=lar?vec2(.1/4.,-.05*.5):vec2(.05*.5,-.1*.25),
+   ce=lar?vec2((fi+.5)/4.,.25):vec2((mod(fi,2.)+.5)*.5,.5+(floor(fi*.5)+.5)*.25);
+   vec4 g=textureGrad(Lt,ce+w2*es,vec2(dot(mx,de),dot(mx,up))*es,vec2(dot(my,de),dot(my,up))*es);float ha=g.g*en*arr.z*s.w,le=g.r*en*arr.z*s.w;
+   if(ha>.003){vec3 lj=t>0.?mix(lejo(A,pa),lejo(B,pb),t).rgb:lejo(A,pa).rgb;float lb=max(lu(lj),.05),ra=lu(k.rgb)/lb;if(s.x>.5){float bb=lu(bor);ra=k.a/bb;}
+    float so=ss(.42,.74,ra),li=ss(1.06,1.3,ra);vec3 fo=s.x>.5?bor*.92:lj*vec3(.62,.82,.96);
+    col=mix(col,fo,ha*max(li,.42)*so);
+    float sel=max(s.z,mio[i]);vec3 ti=mix(s.x>.5?vec3(.97,.80,.84):vec3(1.),vec3(1.,.82,.58),sel);ti*=mix(clamp(.80+.32*(min(ra,1.25)-.9)+.16*lb,.72,1.),1.,sel*.5);
+    col=mix(col,ti,le*so*(s.x>.5?.84:.93));}}
+  if(s.y>.002)col=mix(col,vec3(.275,.306,.345),en*.72*s.y);
+  if(s.z>.002){vec2 y=(vec2(10.,5.)-b)/e;float D=min(y.x,y.y);float in2=step(0.,D);D=(y.x<0.||y.y<0.)?-length(min(y,0.)):D;col=mix(col,vec3(1.,.839,.588),in2*.16*s.z*ss(.14,.34,lu(k.rgb)));D=abs(D)/esc.x;col=mix(col,vec3(1.,.839,.627),s.z*max(.24*(1.-ss(2.,5.5,D)),1.-ss(.9,1.9,D)));}
+ }}
+if(ver>.5&&bor.r>.45){float ho=ss(.235,.13,yy);vec3 ci=mix(vec3(.125,.082,.070),vec3(.020,.036,.070),ss(.19,-.02,yy));col=mix(col,ci+(col-vec3(.17))*.35,ho*.9);}
+col+=(azar(gl_FragCoord.xy)-.5)*(ver>.5&&yy<.22?.012:.005);o=vec4(col,al);}`;
+  const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) console.warn(g.getShaderInfoLog(x)); return x; };
+  const prog = f => { const p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, VS)); g.attachShader(p, sh(g.FRAGMENT_SHADER, f)); g.bindAttribLocation(p, 0, 'p'); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) return null; const u = {}; for (let i = 0; i < g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i++) { const n = g.getActiveUniform(p, i).name.replace('[0]', ''); u[n] = g.getUniformLocation(p, n); } return { p, u }; };
+  const P1 = prog(F1), P2 = prog(F2); if (!P1 || !P2) return F; F.sirve = true;
+  g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); const fb = g.createFramebuffer();
+  const tex = (u, mip) => { const t = g.createTexture(); g.activeTexture(g.TEXTURE0 + u); g.bindTexture(g.TEXTURE_2D, t); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, mip ? g.LINEAR_MIPMAP_LINEAR : g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); return t; };
+  const sube = (u, im) => { const t = tex(u); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im); return t; };
+  const por = m => new Float32Array([m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]]);
+  const inv = m => { const [a, b, c, d, e, f, g, h, i] = m, A = e * i - f * h, B = f * g - d * i, C = d * h - e * g, D = 1 / (a * A + b * B + c * C); return [A * D, (c * h - b * i) * D, (b * f - c * e) * D, B * D, (a * i - c * g) * D, (c * d - a * f) * D, C * D, (b * g - a * h) * D, (a * e - b * d) * D]; };
+  const mul = (a, b) => [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => { const f = (i / 3 | 0) * 3, c = i % 3; return a[f] * b[c] + a[f + 1] * b[c + 3] + a[f + 2] * b[c + 6]; }), ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const calma = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+  const abre = async (n, ch) => { const r = await fetch(n); if (!r.ok) throw n; const b = await r.blob(); const o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; if (ch) { o.resizeWidth = ch[0]; o.resizeHeight = ch[1]; o.resizeQuality = 'high'; } try { return await createImageBitmap(b, o); } catch (e) { return createImageBitmap(b); } };
+  // baja y prepara la vuelta entera de un formato (h, v) y una luz (d, n). Empieza por donde termina la bajada
+  F.carga = (f, m, cu) => S[f + m] || (S[f + m] = (async () => {
+    const k = f + m, C = CLA[f], D = C[m], z = { T: [], f, m, listo: false, hay: 0 }, ini = 9.4, L = [...Array(D.n).keys()].sort((a, b) => Math.abs(a - ini) - Math.abs(b - ini)), chico = f == 'v' && (navigator.deviceMemory || 8) <= 3; F[k] = z;
+    const [mo, le] = await Promise.all([abre(`g/${k}_f.webp`), f == 'v' ? abre(`g/${k}_b.webp`) : null]); z.M = sube(4, mo); mo.close(); if (le) { z.Z = sube(4, le); le.close(); }
+    const una = async i => { const q = String(i).padStart(2, '0'), [A, B] = await Promise.all([abre(`g/${k}_${q}.webp`, chico ? [864, 864] : null), abre(`g/${k}_${q}o.webp`)]); await turno; turno = calma(); await turno; if (!F.sirve) return;
+      const a = sube(4, A), b = sube(5, B), w = A.width, h = A.height, t = tex(6, 1), n = 1 + Math.floor(Math.log2(Math.max(w, h))); g.texStorage2D(g.TEXTURE_2D, Math.min(n, 5), g.RGBA8, w, h); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAX_LEVEL, Math.min(n, 5) - 1); g.bindFramebuffer(g.FRAMEBUFFER, fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); g.viewport(0, 0, w, h); g.disable(g.BLEND);
+      g.useProgram(P1.p); g.uniform1i(P1.u.A, 4); g.uniform1i(P1.u.B, 5); g.uniform2f(P1.u.tam, w, h); g.uniform2f(P1.u.nu, ...C.nu); g.uniform4f(P1.u.r, ...C.r); g.drawArrays(g.TRIANGLES, 0, 3); g.bindFramebuffer(g.FRAMEBUFFER, null); g.activeTexture(g.TEXTURE6); g.bindTexture(g.TEXTURE_2D, t); g.generateMipmap(g.TEXTURE_2D); g.deleteTexture(a); g.deleteTexture(b); A.close(); B.close(); z.T[i] = t; z.hay++; cu && cu(z.hay / D.n); };
+    let j = 0; await Promise.all([0, 1, 2].map(async () => { while (j < L.length) await una(L[j++]); })); z.listo = true; return z;
+  })().catch(e => { delete S[f + m]; throw e; })); let turno = Promise.resolve();
+  F.suelta = k => { const z = F[k]; if (!z || !z.listo) return; z.T.forEach(t => g.deleteTexture(t)); g.deleteTexture(z.M); z.Z && g.deleteTexture(z.Z); delete F[k]; delete S[k]; };
+  F.tam = (w, h) => { if (c.width != w || c.height != h) { c.width = w; c.height = h; } };
+  // hay foto para este punto?
+  F.puede = (k, x) => { const z = F[k]; if (!z) return false; const i = Math.floor((x - CERO) / PASO + 1e-6), f = (x - CERO) / PASO - i; return !!(z.T[i] && (f < .002 || z.T[i + 1])); };
+  // k: 'hd', 'vn'... x: punto de la vuelta. H: del piso (metros) a la foto en ese punto. R: dónde va la foto, en puntos de pantalla. est: por cancha [ocupada, cerrada, elegida, 0]
+  F.pinta = (k, x, H, R, e, al, est) => {
+    const z = F[k], [f, m] = k, C = CLA[f], D = C[m]; let i = Math.floor((x - CERO) / PASO + 1e-6), t = (x - CERO) / PASO - i; if (t < .002) t = 0; if (i >= D.n - 1) { i = D.n - 1; t = 0; }
+    const u = P2.u, iH = inv(H), iA = inv(D.H[i]), j = Math.min(i + 1, D.n - 1); g.viewport(0, 0, c.width, c.height); g.useProgram(P2.p); if (al < 1) { g.enable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ONE, g.ONE); } else g.disable(g.BLEND);
+    [z.T[i], z.T[j], z.M, z.Z || z.M].forEach((t, q) => { g.activeTexture(g.TEXTURE0 + q); g.bindTexture(g.TEXTURE_2D, t); }); g.uniform1i(u.A, 0); g.uniform1i(u.B, 1); g.uniform1i(u.M, 2); g.uniform1i(u.Z, 3); g.uniform1i(u.Lt, 7); g.uniform4f(u.arr, F.arr[0], F.arr[1], lt ? F.arr[2] : 0, 0); g.uniform4f(u.mio, ...F.mio);
+    g.uniformMatrix3fv(u.Q, false, por([1 / (e * R.w), 0, -R.x / R.w, 0, 1 / (e * R.h), -R.y / R.h, 0, 0, 1])); g.uniformMatrix3fv(u.SA, false, por(t ? mul(D.H[i], iH) : mul(D.H[i], iH))); g.uniformMatrix3fv(u.AB, false, por(mul(D.H[j], iA))); g.uniformMatrix3fv(u.W, false, por(iH));
+    g.uniform2f(u.nu, ...C.nu); g.uniform2f(u.at, D.col, D.fil); g.uniform2f(u.bz, 6, D.bf || 1); g.uniform2f(u.esc, e, 0); g.uniform1f(u.t, t); g.uniform1f(u.al, al); g.uniform1f(u.lim, D.lim); g.uniform1f(u.ti, i); g.uniform1f(u.alto, c.height); g.uniform1f(u.ver, f == 'v' ? 1 : 0); g.uniform1f(u.na, i); g.uniform1f(u.hz, D.n - 1);
+    g.uniform4fv(u.pos, [1, 2, 3, 4].flatMap(q => [CLA.plano[q][0], CLA.plano[q][1], 0, 0])); g.uniform4fv(u.est, est.flat()); g.uniform3fv(u.bor, m == 'n' ? [.50, .08, .17] : [.385, .066, .135]); g.drawArrays(g.TRIANGLES, 0, 3); sy && g.deleteSync(sy); sy = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); ts = performance.now(); g.flush();
+  };
+  // ¿terminó la placa con el dibujo anterior? Si no, se espera: así nunca se acumulan y no hay tirones en equipos lentos
+  let sy = null, ts = 0; F.libre = () => { if (!sy) return true; const r = g.clientWaitSync(sy, 0, 0); if (r == g.TIMEOUT_EXPIRED && performance.now() - ts < 300) return false; g.deleteSync(sy); sy = null; return true; };
+  // las letras que se pintan en el césped llegan dibujadas en una lámina: rojo, la letra; verde, lo que hay que tapar alrededor
+  let lt = null; const af = g.getExtension('EXT_texture_filter_anisotropic'); F.arr = [1, 0, 0]; F.mio = [0, 0, 0, 0];
+  F.letras = im => { if (!lt) { lt = tex(7, 1); af && g.texParameterf(g.TEXTURE_2D, af.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, g.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); } g.activeTexture(g.TEXTURE7); g.bindTexture(g.TEXTURE_2D, lt); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im); g.generateMipmap(g.TEXTURE_2D); };
+  F.inv = inv; c.addEventListener('webglcontextlost', e => { e.preventDefault(); F.sirve = false; F.perdio && F.perdio(); });
+  return F;
+})();

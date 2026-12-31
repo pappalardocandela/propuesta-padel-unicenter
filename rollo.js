@@ -1,0 +1,38 @@
+// La filmación de la entrada, manejada con el dedo. Son dos videos iguales, uno de ida y otro de vuelta: siempre se está
+// reproduciendo un video de verdad (que es lo que un celular hace mejor) y lo que cambia con el dedo es la velocidad.
+const Rollo = window.Rollo = (() => {
+  const ida = document.getElementById('vi'), vta = document.getElementById('vr'), DUR = CLA.cua / 60, SAF = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg/.test(navigator.userAgent), tope = (x, a, b) => Math.min(b, Math.max(a, x));
+  let act = ida, cam = 0, tasa = 0, tt = 0, tm = 0, tp = 0, bloq = false; const li = new Map([[ida, 0], [vta, 0]]), url = new Map();
+  const F = { DUR, meta: 0, cambios: [], hay: v => !!li.get(v == 'vta' ? vta : ida) };
+  F.pos = () => act == ida ? ida.currentTime : DUR - vta.currentTime;
+  const pon = (v, t) => { v.currentTime = tope(v == ida ? t + .004 : DUR - t - .004, .001, DUR - .008); };
+  F.carga = (q, blob) => new Promise((s, n) => { const v = q == 'vta' ? vta : ida; li.set(v, 0); url.get(v) && URL.revokeObjectURL(url.get(v)); if (!blob) { url.delete(v); v.removeAttribute('src'); v.load(); return s(); } const u = URL.createObjectURL(blob); url.set(v, u); v.src = u; v.load(); const ok = () => { li.set(v, 1); s(); }; v.addEventListener('loadeddata', ok, { once: true }); v.addEventListener('error', () => { li.set(v, 0); n(v.error); }, { once: true }); setTimeout(() => v.readyState > 0 && ok(), 2500); });
+  // deja la filmación quieta en un punto, con el video que va a hacer falta
+  F.apresta = t => { const v = t > DUR / 2 && li.get(vta) ? vta : ida, a = act; for (const x of [ida, vta]) x.pause(); cam = 0; tasa = 0; act = v; F.meta = t; pon(v, t); v.classList.add('va'); if (a != v) setTimeout(() => act == v && a.classList.remove('va'), 120); };
+  const frena = ya => { if (tasa) { tasa = 0; try { act.playbackRate = 0; } catch (e) { act.pause(); } } clearTimeout(tp); if (ya) act.pause(); else if (!act.paused) { const v = act; tp = setTimeout(() => tasa || v.pause(), 450); } };
+  F.frena = () => frena(1); let ur = 0, tu = 0; F.tasa = () => { const r = tasa || (performance.now() - tu < 700 ? ur : 0); return act == ida ? r : -r; }; // la última velocidad, aunque recién haya llegado al final
+  const corre = (r, t) => {
+    if (act.paused) { clearTimeout(tp); tasa = r; tt = tm = t; act.playbackRate = r; act.play().catch(e => { if (e && e.name == 'NotAllowedError') bloq = true; }); }
+    else if (!tasa || (Math.abs(r - tasa) / tasa > (SAF ? .22 : .07) && t - tt > (SAF ? 130 : 45))) { clearTimeout(tp); if (tasa < .5) tm = t; tasa = r; tt = t; act.playbackRate = r; }
+  };
+  // cambia de sentido: el otro video se para en el mismo cuadro y recién cuando ya se ve toma el lugar
+  function cambia(v, p) {
+    const a = act, t0 = performance.now(), n = ++cam; frena(1); let ok = false; const fin = () => { if (ok || n != cam) return; ok = true; v.classList.add('va'); act = v; tasa = 0; cam = 0; F.cambios.push(Math.round(performance.now() - t0)); requestAnimationFrame(() => requestAnimationFrame(() => act == v && a.classList.remove('va'))); };
+    v.pause(); v.addEventListener('seeked', () => requestAnimationFrame(() => requestAnimationFrame(fin)), { once: true }); setTimeout(fin, 600); pon(v, p);
+  }
+  // un paso por cuadro de pantalla. solo: velocidad fija (botón); 0: sigue al dedo. toca: el dedo está apoyado
+  F.paso = (t, solo, toca) => {
+    const p = F.pos(), e = F.meta - p, q = Math.abs(e); if (cam) return p; if (q < .014) { frena(); return p; }
+    const v = e > 0 ? ida : vta; if (bloq || !li.get(v)) { if (act != ida && li.get(ida) && !li.get(vta)) { cambia(ida, p); return p; } tasa && frena(1); if (!act.seeking) pon(act, p + tope(e, -.13, .13)); return p; }
+    if (v != act) { if (q > .03 || solo) cambia(v, p); else frena(); return p; }
+    corre(solo || tope(q * (toca ? 6 : 3.4), .16, 2.3), t); ur = tasa; tu = performance.now(); return p;
+  };
+  // el dedo empuja; nunca queda más adelante que "aire" segundos, así al soltar no sigue de largo
+  F.mueve = (d, aire) => { const p = F.pos(); F.meta = tope(tope(F.meta + d, p - aire, p + aire), 0, DUR); };
+  F.suelta = d => { F.mueve(d, 1.5); if (F.meta > DUR - 1.1) F.meta = DUR; else if (F.meta < .55) F.meta = 0; };
+  // para el medidor: cada cuánto aparece un cuadro nuevo mientras se mueve
+  const N = { n: 0, huecos: 0, peor: 0 }; for (const v of [ida, vta]) if (v.requestVideoFrameCallback) { let u = 0; const f = t => { const g = t - u; if (u && v == act && !cam && tasa > .5 && t - tm > 160) { N.n++; if (g > 45) N.huecos++; N.peor = Math.max(N.peor, Math.round(g)); } u = t; v.requestVideoFrameCallback(f); }; v.requestVideoFrameCallback(f); }
+  F.destraba = () => { if (!bloq) return; bloq = false; for (const v of [ida, vta]) if (li.get(v) && v.paused) v.play().then(() => v.pause(), () => { bloq = true; }); };
+  F.calidad = () => { const q = v => { try { const x = v.getVideoPlaybackQuality(); return [x.totalVideoFrames, x.droppedVideoFrames]; } catch (e) { return [0, 0]; } }, a = q(ida), b = q(vta); return { cuadros: a[0] + b[0], perdidos: a[1] + b[1], vueltas: F.cambios.length, cambioPeor: Math.max(0, ...F.cambios), trabado: bloq, enMarcha: N.n, huecos: N.huecos, huecoPeor: N.peor }; };
+  return F;
+})();
