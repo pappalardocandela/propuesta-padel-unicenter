@@ -43,25 +43,56 @@ function mide(ya) {
 
 /* ---------- carga ---------- */
 let cual = '', peli = null, falta = 1; // la filmación se baja entera antes de arrancar: así no se corta por la conexión
-async function trae(n, sigo, avance) {
-  const r = await fetch(n); if (!r.ok) throw n; if (!r.body || !r.body.getReader) return new Blob([await r.arrayBuffer()], { type: 'video/mp4' });
-  const T = +r.headers.get('content-length') || PESO[n] || 9e6, L = [], q = r.body.getReader(); let a = 0; for (;;) { const { done, value } = await q.read(); if (done) break; if (!sigo()) { q.cancel(); return null; } L.push(value); a += value.length; avance && avance(Math.min(.99, a / T)); } return new Blob(L, { type: 'video/mp4' });
+// qué video conviene. Formato: el que este equipo lee mejor (a: AV1, h: HEVC para iPhone, x: H.264 para todos). Tamaño: según la velocidad real de la conexión
+const SAF = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg/.test(navigator.userAgent), CO = navigator.connection || {};
+const COD = { a: 'video/mp4; codecs="av01.0.13M.08"', h: 'video/mp4; codecs="hvc1.1.6.L153.B0"', x: 'video/mp4; codecs="avc1.64002A"' };
+let tip = '', leeA = false, veloz = 0, poca = CO.saveData || /2g|3g/.test(CO.effectiveType || '');
+async function formato() {
+  if (tip) return; const [w, h] = fmt == 'v' ? [1008, 2184] : [1920, 1080], movil = matchMedia('(pointer:coarse)').matches, pide = (location.hash.match(/f=([ahx])/) || [])[1];
+  const sabe = async c => { try { const r = await Promise.race([navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType: COD[c], width: w, height: h, bitrate: 5e6, framerate: 60 } }), new Promise(s => setTimeout(s, 500, null))]); return r && r.supported ? r : null; } catch (e) { return document.createElement('video').canPlayType(COD[c]) ? { smooth: true } : null; } };
+  if (SAF) { tip = pide || (await sabe('h') ? 'h' : 'x'); return; }
+  const a = await sabe('a'); leeA = !!a && pide != 'x'; tip = pide || (a && a.smooth && (a.powerEfficient || (!movil && (navigator.hardwareConcurrency || 4) >= 6)) ? 'a' : 'x');
 }
+const cual_ = (p = poca) => p ? tip == 'h' ? 'hl' : leeA ? 'al' : 'xl' : tip, arch = (q, n) => `v/${q}_${n}.${cual_()}.mp4`; // la l es de liviana
+async function trae(n, sigo) { const r = await fetch(n); if (!r.ok) throw n; const b = await r.blob(); return sigo() ? new Blob([b], { type: 'video/mp4' }) : null; }
+// baja la filmación de ida y avisa apenas se puede arrancar sin que se corte: no hace falta que haya llegado entera
+async function bajaPeli(n, sigo, ya) {
+  for (;;) {
+    const u = arch('entra', n), r = await fetch(u, { priority: 'high' }); if (!r.ok) throw u;
+    const T = +r.headers.get('content-length') || PESO[u] || 5e6, L = [], q = r.body.getReader(); let a = 0, t0 = 0, t1 = 0, a1 = 0, visto = 0, fl = null, otra = 0;
+    for (;;) {
+      const { done, value } = await q.read(); if (!sigo()) { q.cancel(); return; } if (done) break;
+      const t = performance.now(); t0 = t0 || t; L.push(value); a += value.length; if (fl) fl.mete(value);
+      if (!t1 && t - t0 > 180) { t1 = t; a1 = a; } // los primeros instantes no cuentan: la conexión recién toma velocidad
+      if (t1 && t - t1 > 200) veloz = (a - a1) / (t - t1) * 1000;
+      if (veloz && !visto) { visto = 1; if (!poca && cual_(true) != cual_() && T / veloz > (SAF ? 5 : 6) && (T - a) / veloz > 2) { poca = true; otra = 1; q.cancel(); break; } fl = await Rollo.flujo(COD[cual_()[0]]); if (fl) for (const c of L) fl.mete(c); }
+      const resta = veloz ? (T - a) / veloz * 1.25 + .3 : 99, hace = fl ? Math.max(T * .08, T - veloz * (DUR - .6) / 1.25) : T;
+      if (fl && !fl.roto() && fl.listo() && !peli && Rollo.hasta() > .7 && resta < DUR - .3) ya(); else { falta = 1 - Math.min(.99, a / hace); espera(); }
+    }
+    if (otra) continue; if (!veloz) veloz = a / Math.max(.05, (performance.now() - t0) / 1000);
+    if (fl && !fl.roto()) { fl.fin(); for (let i = 0; i < 40 && !fl.listo(); i++) await new Promise(s => setTimeout(s, 50)); }
+    Rollo.medio = 0; if (fl && !fl.roto() && fl.listo()) { peli || ya(); return; }
+    try { if (peli) return; await Rollo.carga('ida', new Blob(L, { type: 'video/mp4' })); if (sigo()) ya(); return; } catch (e) { if (tip == 'x') throw e; tip = 'x'; leeA = false; } // este equipo no pudo con ese formato: va el de siempre
+  }
+}
+const quieta = async () => { while (fase == 'vuela' || V.vl || arr) await new Promise(r => setTimeout(r, 150)); };
 async function filma() {
   if (fase == 'ini') { V.ns = !quiereDia; B.classList.toggle('dia', quiereDia); }
   const n = fmt + (quiereDia ? 'd' : 'n'), sigo = () => n == cual; if (sigo()) return cargaLuz(); cual = n; peli = null; falta = 1; Rollo.carga('vta', null);
-  try { const b = await trae(`v/entra_${n}.mp4`, sigo, x => { falta = 1 - x; espera(); }); if (!sigo()) return; await Rollo.carga('ida', b); if (!sigo()) return; peli = 1; falta = 0; if (fase == 'ini') Rollo.apresta(0); window.Mide && Mide.anota('peliculaLista', Mide.desde()); espera(); }
+  try { await formato(); await bajaPeli(n, sigo, () => { peli = 1; falta = 0; if (fase == 'ini') Rollo.apresta(0); window.Mide && Mide.anota('peliculaLista', Mide.desde()); espera(); }); if (!sigo()) return; }
   catch (e) { if (sigo()) { falta = 0; peli = 'no'; espera(); } }
-  await cargaLuz(); // después de las fotos, la misma filmación al revés, para poder volver al logo
-  try { const b = sigo() && peli == 1 && await trae(`v/sale_${n}.mp4`, sigo); while (fase == 'vuela' || V.vl) await new Promise(r => setTimeout(r, 200)); if (b && sigo()) { await Rollo.carga('vta', b); if (fase == 'adentro' && !vuelta) { B.classList.remove('rueda'); Rollo.apresta(DUR); } window.Mide && Mide.anota('vueltaLista', Mide.desde()); } } catch (e) { }
+  await cargaLuz(); const flo = () => Giro.flojo && Giro[n] && Giro[n].mejora && sigo();
+  if (flo()) await Giro[n].mejora(12, 3, quieta).catch(() => 0); // después de las fotos, la misma filmación al revés, para poder volver al logo
+  try { const b = sigo() && peli == 1 && await trae(arch('sale', n), sigo); await quieta(); if (b && sigo()) { await Rollo.carga('vta', b); if (fase == 'adentro' && !vuelta) { B.classList.remove('rueda'); Rollo.apresta(DUR); } window.Mide && Mide.anota('vueltaLista', Mide.desde()); } } catch (e) { }
+  if (flo()) Giro[n].mejora(12, 0, quieta).catch(() => 0);
 }
 let quiso = 0; function espera() { if (quiso && peli) { quiso = 0; ent.textContent = 'Entrar a las canchas'; return arranca(VEL); } if (quiso) ent.textContent = `Cargando ${Math.round((1 - falta) * 100)}%`; }
 // las fotos del giro: primero las de la luz que hace falta; la otra se baja solo si se elige un turno de esa luz
-function cargaLuz() { const f = fmt, m = quiereDia ? 'd' : 'n'; return Giro.sirve ? Giro.carga(f, m, dibuja, fase == 'adentro' ? (V.k - Giro.CERO) / Giro.PASO : 9.4).then(() => { calienta(f + m); dibuja(); }, () => 0) : null; }
+function cargaLuz() { cifras(); Giro.flojo = veloz > 0 && veloz < 1.4e6; const f = fmt, m = quiereDia ? 'd' : 'n'; return Giro.sirve ? Giro.carga(f, m, dibuja, fase == 'adentro' ? (V.k - Giro.CERO) / Giro.PASO : 9.4).then(() => { calienta(f + m); dibuja(); const z = Giro[f + m]; if (fase == 'adentro' && z && z.mejora && cual != f + m) z.mejora((V.k - Giro.CERO) / Giro.PASO, 0, quieta).catch(() => 0); }, () => 0) : null; }
 // el primer dibujo en 3D es el más lento: se hace de antemano, sin que se vea, así al llegar ya está en marcha
 let tibio = ''; function calienta(q) { if (Giro.simple || tibio == q || fase != 'ini') return; tibio = q; letras(); const k = V.k, d = V.dia, L = [P0, 6.7, P1].map(kC).concat(56, 66, PASEO[fmt]); let i = 0; const e = () => { if (fase != 'ini') return; V.dia = q[1] == 'd' ? 1 : 0; V.k = L[i++]; const ul = i > L.length - 2, ar = Giro.arr[2]; if (ul) { est.forEach(e => { e[3] = 1; e[0] = 1; }); Giro.arr[2] = 1; } pinta1(); if (ul) { est.forEach(e => e.fill(0)); Giro.arr[2] = ar; } V.k = k; V.dia = d; if (i < L.length) requestAnimationFrame(e); }; requestAnimationFrame(e); }
 // con la cámara quieta se va dejando a mano la otra luz: en compu, entera; en el celu, solo las fotos de donde está la cámara
-let otr = ''; function otraLuz() { const m = quiereDia ? 'n' : 'd', q = fmt + m, i = (V.k - Giro.CERO) / Giro.PASO; if (Giro.simple || !Giro.sirve || otr == q || (navigator.connection && navigator.connection.saveData)) return; otr = q;
+let otr = ''; function otraLuz() { const m = quiereDia ? 'n' : 'd', q = fmt + m, i = (V.k - Giro.CERO) / Giro.PASO; if (Giro.simple || !Giro.sirve || otr == q || Giro.flojo || poca) return; otr = q;
   if (fmt == 'h' && (navigator.deviceMemory || 8) >= 8) return void Giro.carga(fmt, m, null, i).catch(() => 0);
   const L = [`g/${q}_f.webp`]; if (fmt == 'v') L.push(`g/${q}_b.webp`); for (const j of [Math.floor(i), Math.ceil(i)]) { const p = String(tope(j, 0, CLA[fmt][m].n - 1)).padStart(2, '0'); L.push(`g/${q}_${p}.webp`, `g/${q}_${p}o.webp`); } (async () => { for (const u of L) try { await (await fetch(u, { priority: 'low' })).blob(); } catch (e) { } })(); }
 const planea = () => { if (fase == 'ini') filma(); else cargaLuz(); };
@@ -77,7 +108,7 @@ const suelto = si => { for (const e of [B, document.documentElement]) e.classLis
 // un solo movimiento de cámara, de un punto con su velocidad a otro con la suya, sin frenar en el medio
 const vuelo = (t, k1, v0, v1, T, z1, fin) => { V.meta = null; V.w = 0; V.vl = { t0: t, k0: V.k, k1, a: v0 * T, b: v1 * T, T, z0: V.z, z1, fin }; };
 // ya casi quieta la cámara: recién ahí aparecen los colores, los números y el panel
-function muestra(n) { if (V.ui < n) V.ui = n; if (n < 2 || !B.classList.contains('posa')) return; suelto(1); B.classList.remove('posa');
+function muestra(n) { if (V.ui < n) V.ui = n; if (n < 2) return; for (const e of document.querySelectorAll('img[data-src]')) { e.src = e.dataset.src; e.removeAttribute('data-src'); } if (!B.classList.contains('posa')) return; suelto(1); B.classList.remove('posa');
   if (!V.vio && fase == 'adentro' && !vuelta) { V.vio = 1; aviso(matchMedia('(pointer:fine)').matches ? 'Arrastrá para girar' : 'Deslizá de costado para girar'); setTimeout(() => fase == 'adentro' && $('pis').classList.remove('ve'), 5200); } }
 function entra(directo) { if (fase != 'ini') return; if (directo && quieto) return llega(); if (!peli) { quiso = 1; return espera(); } arranca(VEL); }
 function arranca(v) { // v: velocidad si va sola; 0 si la lleva el dedo
@@ -105,12 +136,12 @@ function llega(cr) { // cr: viene del cruce, ya se ve el 3D y la cámara sigue c
   const tasa = cr ? Rollo.real() : 0; window.Mide && Mide.anota('pelicula', Rollo.calidad()); Rollo.frena(); B.classList.remove('para'); solo = 0; bloW = performance.now() - uW < 400;
   const ti = performance.now(), mp = cual[1], m = Giro.puede && Giro.puede(fmt + mp, INI) ? mp : quiereDia ? 'd' : 'n', ra = tope(tasa, 0, 2); for (const e of est) e.fill(0);
   V.u = 190; V.z = 0; if (!cr) V.k = quieto ? PASEO[fmt] : INI; V.meta = V.vl = null; V.vel = 0; V.ui = 0; V.dia = m == 'd' ? 1 : 0; ubica(); encuadra();
-  const va = () => {
-    yendo = 0; window.Mide && Mide.anota('esperaFotos', Math.round(performance.now() - ti)); pinta1(); Giro.c.style.opacity = ''; B.classList.add('hay', 'posa'); pasa('adentro'); let T = 0;
+  let lento = 0; const va = () => {
+    yendo = 0; clearTimeout(lento); if (B.classList.contains('para')) { B.classList.remove('para'); $('pis').classList.remove('ve'); } window.Mide && Mide.anota('esperaFotos', Math.round(performance.now() - ti)); pinta1(); Giro.c.style.opacity = ''; B.classList.add('hay', 'posa'); pasa('adentro'); let T = 0;
     if (!quieto && !V.fijo && PASEO[fmt] != V.k) { const D = PASEO[fmt] - V.k, v0 = cr ? Math.max(0, ra) * VK : 0; T = tope(2.1 * D / Math.max(v0, 1), 1.1, 2.5); vuelo(cr || performance.now(), PASEO[fmt], v0, 0, T, 1, () => muestra(2)); } else muestra(2);
     dibuja(); setTimeout(() => { if (fase == 'adentro' && !vuelta && !V.vl) { B.classList.remove('rueda'); peli == 1 && Rollo.apresta(DUR); otraLuz(); } }, T * 1000 + 500);
   };
-  if (!Giro.sirve || Giro.puede(fmt + m, V.k)) return va(); let n = 0; cargaLuz(); const e = () => Giro.puede(fmt + m, V.k) || ++n > 600 ? va(1) : setTimeout(e, 50); e();
+  if (!Giro.sirve || Giro.puede(fmt + m, V.k)) return va(); let n = 0; cargaLuz(); lento = setTimeout(() => { if (yendo) { B.classList.add('para'); aviso('Cargando las canchas', H * .84); } }, 500); const e = () => Giro.puede(fmt + m, V.k) || ++n > 600 ? va(1) : setTimeout(e, 50); e();
 }
 // dejar las canchas: la cámara vuelve al punto donde terminó la entrada y desde ahí se recorre al revés
 function sube(v) {
@@ -221,7 +252,7 @@ let AB = null; function cajon(q, foco) {
 }
 const tiras = () => { for (const i of ['pro', 'dia', 'hor']) if (AB && !$(i).hidden) corre(i); };
 const INV = [0, 0, 0, 0], LET = [], letras = () => { if (Giro.letras && LET.length == 4 && Pintado.haz(LET)) Giro.letras(Pintado.c); };
-document.fonts && Promise.all([document.fonts.load('400 100px Montserrat', '1234'), document.fonts.load('500 100px Montserrat', 'Libre')]).then(() => { Pintado.borra(); letras(); dibuja(); }, () => 0);
+let cif = 0; function cifras() { if (cif || !document.fonts) return; cif = 1; Promise.all([document.fonts.load('400 100px Montserrat', '1234'), document.fonts.load('500 100px Montserrat', 'Libre')]).then(() => { Pintado.borra(); letras(); dibuja(); }, () => 0); }
 function pinta() {
   for (const m of 'jcp') $('m' + m).setAttribute('aria-pressed', M == m); $('c-pro').hidden = M != 'c'; $('v-mod').textContent = { j: 'Jugar libre', c: 'Clase', p: 'Partido' }[M]; $('v-pro').textContent = prof().n; { const d = dF(F); $('v-dia').textContent = (F == iso(new Date()) ? 'Hoy' : DC[d.getDay()][0].toUpperCase() + DC[d.getDay()].slice(1)) + ' ' + d.getDate() + '/' + (d.getMonth() + 1); } $('v-hor').textContent = HO || 'Sin lugar';
   $('pro').innerHTML = CLUB.profes.map((p, i) => `<button class="ch" data-p="${i}" aria-pressed="${i == PR}">${p.n}<small>${p.d}</small></button>`).join('');

@@ -7,6 +7,16 @@ const Rollo = window.Rollo = (() => {
   F.pos = () => act == ida ? ida.currentTime : DUR - vta.currentTime;
   const pon = (v, t) => { v.currentTime = tope(v == ida ? t + .004 : DUR - t - .004, .001, DUR - .008); };
   F.carga = (q, blob) => new Promise((s, n) => { const v = q == 'vta' ? vta : ida; li.set(v, 0); url.get(v) && URL.revokeObjectURL(url.get(v)); if (!blob) { url.delete(v); v.removeAttribute('src'); v.load(); return s(); } const u = URL.createObjectURL(blob); url.set(v, u); v.src = u; v.load(); const ok = () => { li.set(v, 1); s(); }; v.addEventListener('loadeddata', ok, { once: true }); v.addEventListener('error', () => { li.set(v, 0); n(v.error); }, { once: true }); setTimeout(() => v.readyState > 0 && ok(), 2500); });
+  // la filmación se puede empezar a ver mientras se termina de bajar. Devuelve null si este navegador no sabe
+  F.flujo = tipo => new Promise(s => {
+    const M = window.MediaSource; if (SAF || !M || !M.isTypeSupported(tipo)) return s(null);
+    const ms = new M(), v = ida, u = URL.createObjectURL(ms), q = []; let sb = null, fin = 0, roto = 0; const mal = () => { roto = 1; };
+    const sigue = () => { if (!sb || sb.updating || roto) return; try { if (q.length) sb.appendBuffer(q.shift()); else if (fin && ms.readyState == 'open') ms.endOfStream(); } catch (e) { mal(); } };
+    li.set(v, 0); url.get(v) && URL.revokeObjectURL(url.get(v)); url.set(v, u); v.addEventListener('error', mal, { once: true }); v.addEventListener('loadeddata', () => { if (url.get(v) == u) li.set(v, 1); }, { once: true });
+    ms.addEventListener('sourceopen', () => { try { sb = ms.addSourceBuffer(tipo); sb.addEventListener('updateend', sigue); sb.addEventListener('error', mal); } catch (e) { mal(); } s({ mete: c => { q.push(c); sigue(); }, fin: () => { fin = 1; sigue(); }, roto: () => roto, listo: () => !!li.get(v) }); }, { once: true });
+    F.medio = 1; v.src = u; v.load();
+  });
+  F.hasta = () => { const b = ida.buffered; return b.length ? b.end(b.length - 1) : 0; };
   // deja la filmación quieta en un punto, con el video que va a hacer falta
   F.apresta = t => { const v = t > DUR / 2 && li.get(vta) ? vta : ida, a = act; for (const x of [ida, vta]) x.pause(); cam = 0; tasa = 0; act = v; F.meta = t; pon(v, t); v.classList.add('va'); if (a != v) setTimeout(() => act == v && a.classList.remove('va'), 120); };
   const frena = ya => { if (tasa) { tasa = 0; try { act.playbackRate = 0; } catch (e) { act.pause(); } } clearTimeout(tp); if (ya) act.pause(); else if (!act.paused) { const v = act; tp = setTimeout(() => tasa || v.pause(), 450); } };
@@ -36,7 +46,8 @@ const Rollo = window.Rollo = (() => {
     // la velocidad cambia de a poco, sin tirones, y nunca se pasa del punto. Ya cerca de las canchas no frena: sigue de largo hasta el 3D
     const cru = F.meta >= DUR - .001 && e > 0, obj = solo || (cru ? tope(tasa || 1, 1, 1.5) : tope(q * (toca ? 6 : 3.4), .16, 2)), dt = tope((t - ta) / 1000, 0, .05); ta = t;
     sua = act.paused || !tasa ? (solo || Math.min(obj, F.impulso || .7)) : sua + (obj - sua) * (1 - Math.exp(-dt / (cru ? .3 : .11)));
-    corre(solo || cru ? sua : Math.min(sua, Math.max(.16, q * 8)), t); ur = tasa; tu = performance.now(); F.impulso = 0; return p;
+    const lim = F.medio && act == ida ? Math.max(0, (F.hasta() - p - .12) * 4) : 9; if (lim < .16) { frena(); return p; } // si todavía se está bajando, no pasa de lo que ya llegó
+    corre(Math.min(lim, solo || cru ? sua : Math.min(sua, Math.max(.16, q * 8))), t); ur = tasa; tu = performance.now(); F.impulso = 0; return p;
   };
   // el dedo empuja; nunca queda más adelante que "aire" segundos, así al soltar no sigue de largo
   F.mueve = (d, aire) => { const p = F.pos(); F.meta = tope(tope(F.meta + d, p - aire, p + aire), 0, DUR); if (d > 0 && F.meta > DUR - 1.1) F.meta = DUR; };
