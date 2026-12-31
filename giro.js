@@ -1,9 +1,40 @@
 // El giro alrededor de las canchas. Todas las fotos quedan cargadas en la placa antes de empezar, así que mientras se mueve
 // no se abre ni se baja nada: la imagen de cualquier ángulo se calcula entre las dos fotos vecinas.
 const Giro = window.Giro = (() => {
-  const c = document.getElementById('gl'), PASO = 6, CERO = 2; let g = null; const S = {}, F = { c, sirve: false, S, PASO, CERO };
+  let c = document.getElementById('gl'); const PASO = 6, CERO = 2; let g = null; const S = {}, F = { get c() { return c; }, sirve: false, S, PASO, CERO };
   try { g = c.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }); } catch (e) { }
-  if (!g) return F;
+  const inv = m => { const [a, b, c, d, e, f, g, h, i] = m, A = e * i - f * h, B = f * g - d * i, C = d * h - e * g, D = 1 / (a * A + b * B + c * C); return [A * D, (c * h - b * i) * D, (b * f - c * e) * D, B * D, (a * i - c * g) * D, (c * d - a * f) * D, C * D, (b * g - a * h) * D, (a * e - b * d) * D]; };
+  const abre = async (n, ch) => { const r = await fetch(n); if (!r.ok) throw n; const b = await r.blob(); const o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; if (ch) { o.resizeWidth = ch[0]; o.resizeHeight = ch[1]; o.resizeQuality = 'high'; } try { return await createImageBitmap(b, o); } catch (e) { return createImageBitmap(b); } };
+  // Respaldo para equipos sin aceleración 3D: las mismas fotos y los mismos colores, dibujados en plano. Se pasa de una foto a la otra con un fundido corto.
+  const simple = () => {
+    if (g) { const n = c.cloneNode(); c.replaceWith(n); c = n; } const x = c.getContext('2d'); if (!x) return F; F.simple = F.sirve = true; F.inv = inv; F.arr = [1, 0, 0]; F.mio = [0, 0, 0, 0]; F.libre = () => true; F.letras = () => 0;
+    const pr = (m, a, b) => { const w = m[6] * a + m[7] * b + m[8]; return [(m[0] * a + m[1] * b + m[2]) / w, (m[3] * a + m[4] * b + m[5]) / w]; };
+    F.tam = (w, h) => { if (c.width != w || c.height != h) { c.width = w; c.height = h; } };
+    F.puede = (k, q) => { const z = F[k]; if (!z) return false; const t = (q - CERO) / PASO, i = Math.floor(t + 1e-6); return !!(z.T[i] && (t - i < .002 || z.T[i + 1])); };
+    F.carga = (f, m, cu) => S[f + m] || (S[f + m] = (async () => {
+      const k = f + m, D = CLA[f][m], z = { T: [], listo: false }; F[k] = z; if (f == 'v') z.Z = await abre(`g/${k}_b.webp`);
+      const L = [...Array(D.n).keys()].sort((a, b) => Math.abs(a - 9.2) - Math.abs(b - 9.2));
+      for (const i of L) { const b = await abre(`g/${k}_${String(i).padStart(2, '0')}.webp`, f == 'v' ? [864, 864] : [1760, 990]); let im = b;
+        if (f == 'v') { im = document.createElement('canvas'); im.width = b.width; im.height = b.height; const y = im.getContext('2d'); y.drawImage(b, 0, 0); b.close(); y.globalCompositeOperation = 'destination-in'; const d = y.createLinearGradient(0, 0, 0, im.height); d.addColorStop(0, '#0000'); d.addColorStop(.15, '#000'); d.addColorStop(.93, '#000'); d.addColorStop(1, '#0000'); y.fillStyle = d; y.fillRect(0, 0, im.width, im.height); }
+        z.T[i] = im; cu && cu(1); }
+      z.listo = true; return z; })().catch(e => { delete S[f + m]; throw e; }));
+    F.pinta = (k, q, H, R, e, al, est) => {
+      const z = F[k], f = k[0], m = k[1], C = CLA[f], D = C[m]; let i = Math.floor((q - CERO) / PASO + 1e-6), t = (q - CERO) / PASO - i; if (t < .002) t = 0; if (i >= D.n - 1) { i = D.n - 1; t = 0; }
+      const X = R.x * e, Y = R.y * e, W = R.w * e, A = R.h * e, p = (a, b) => { const r = pr(H, a, b); return [X + r[0] * W, Y + r[1] * A]; };
+      const una = (n, a) => { x.globalAlpha = al * a; if (z.Z) { const bf = D.bf || 1, w = z.Z.width / 6, h = z.Z.height / bf, sx = n % 6 * w, sy = Math.floor(n / 6) * h; x.drawImage(z.Z, sx + 1, sy + 1, w - 2, 2, X, 0, W, Math.max(1, Y + 2)); x.drawImage(z.Z, sx + 1, sy + 1, w - 2, h - 2, X, Y, W, A); } x.drawImage(z.T[n], X, Y + C.nu[0] * A, W, (C.nu[1] - C.nu[0]) * A); };
+      x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; if (al >= 1) { x.globalAlpha = 1; x.fillStyle = '#050b16'; x.fillRect(0, 0, c.width, c.height); } una(i, 1); if (t) { const a = Math.min(1, Math.max(0, (t - .44) / .12)); if (a) una(i + 1, a * a * (3 - 2 * a)); } x.globalAlpha = al;
+      const caja = (n, u, v, d) => { const o = C_[n]; x.beginPath(); [[-u, -v], [d, -v], [d, v], [-u, v]].forEach(([a, b], j) => { const r = p(o[0] + a, o[1] + b); j ? x.lineTo(...r) : x.moveTo(...r); }); x.closePath(); }, C_ = [1, 2, 3, 4].map(n => CLA.plano[n]);
+      est.forEach((s, n) => {
+        if (s[0] > .002) { caja(n, 10.12, 5.12, -10.12 + 20.24 * s[0]); x.globalCompositeOperation = 'color'; x.fillStyle = m == 'n' ? '#80142b' : '#621122'; x.fill(); x.globalCompositeOperation = 'multiply'; x.fillStyle = m == 'n' ? '#858585' : '#adadad'; x.fill(); x.globalCompositeOperation = 'source-over'; }
+        if (s[1] > .002) { caja(n, 10.12, 5.12, 10.12); x.globalAlpha = al * .72 * s[1]; x.fillStyle = '#464e58'; x.fill(); }
+        if (s[2] > .002) { caja(n, 10, 5, 10); x.globalAlpha = al * .16 * s[2]; x.fillStyle = '#ffd696'; x.fill(); x.globalAlpha = al * s[2]; x.strokeStyle = '#ffd6a0'; x.lineWidth = 2 * e; x.stroke(); }
+        const l = window.Pintado && Pintado.L[n], ve = s[3] * F.arr[2]; if (l && ve > .02) { const up = [F.arr[0], F.arr[1]], de = [-up[1], up[0]], lar = Math.abs(up[0]) > .5, o = C_[n];
+          const pon = (T, a, b, alto, est) => { if (!T) return; const cx = o[0] + de[0] * a + up[0] * b, cy = o[1] + de[1] * a + up[1] * b, O = p(cx, cy), U = p(cx + de[0] * .5, cy + de[1] * .5), V = p(cx - up[0] * .5, cy - up[1] * .5); x.setTransform((U[0] - O[0]) / 25, (U[1] - O[1]) / 25, (V[0] - O[0]) / 25 * est, (V[1] - O[1]) / 25 * est, O[0], O[1]); x.font = `500 ${alto * 70}px Montserrat,Jost,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = Math.max(s[2], F.mio[n]) > .5 ? '#ffd194' : s[0] > .5 ? '#f7ccd6' : '#fff'; x.globalAlpha = al * ve * .92; x.fillText(T, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0); };
+          lar ? (pon(l.n, 0, -3.45, 2.35, 1.5), pon(l.t, 0, 3.45, 1.15, 1.5)) : (pon(l.n, -3.4, 0, 2.35, 1.35), pon(l.t, 3.4, 0, 1.15, 1.35)); }
+        x.globalAlpha = al; });
+      x.globalAlpha = 1; };
+    return F; };
+  if (!g) return simple();
   const VS = '#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
   // prepara cada foto: color, y en el cuarto canal el brillo de la cancha pintada de ocupada
   const F1 = `#version 300 es
@@ -44,15 +75,13 @@ if(ver>.5&&bor.r>.45){float ho=ss(.235,.13,yy);vec3 ci=mix(vec3(.125,.082,.070),
 col+=(azar(gl_FragCoord.xy)-.5)*(ver>.5&&yy<.22?.012:.005);o=vec4(col,al);}`;
   const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) console.warn(g.getShaderInfoLog(x)); return x; };
   const prog = f => { const p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, VS)); g.attachShader(p, sh(g.FRAGMENT_SHADER, f)); g.bindAttribLocation(p, 0, 'p'); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) return null; const u = {}; for (let i = 0; i < g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i++) { const n = g.getActiveUniform(p, i).name.replace('[0]', ''); u[n] = g.getUniformLocation(p, n); } return { p, u }; };
-  const P1 = prog(F1), P2 = prog(F2); if (!P1 || !P2) return F; F.sirve = true;
+  const P1 = prog(F1), P2 = prog(F2); if (!P1 || !P2) return simple(); F.sirve = true;
   g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); const fb = g.createFramebuffer();
   const tex = (u, mip) => { const t = g.createTexture(); g.activeTexture(g.TEXTURE0 + u); g.bindTexture(g.TEXTURE_2D, t); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, mip ? g.LINEAR_MIPMAP_LINEAR : g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); return t; };
   const sube = (u, im) => { const t = tex(u); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im); return t; };
   const por = m => new Float32Array([m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]]);
-  const inv = m => { const [a, b, c, d, e, f, g, h, i] = m, A = e * i - f * h, B = f * g - d * i, C = d * h - e * g, D = 1 / (a * A + b * B + c * C); return [A * D, (c * h - b * i) * D, (b * f - c * e) * D, B * D, (a * i - c * g) * D, (c * d - a * f) * D, C * D, (b * g - a * h) * D, (a * e - b * d) * D]; };
   const mul = (a, b) => [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => { const f = (i / 3 | 0) * 3, c = i % 3; return a[f] * b[c] + a[f + 1] * b[c + 3] + a[f + 2] * b[c + 6]; }), ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   const calma = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
-  const abre = async (n, ch) => { const r = await fetch(n); if (!r.ok) throw n; const b = await r.blob(); const o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; if (ch) { o.resizeWidth = ch[0]; o.resizeHeight = ch[1]; o.resizeQuality = 'high'; } try { return await createImageBitmap(b, o); } catch (e) { return createImageBitmap(b); } };
   // baja y prepara la vuelta entera de un formato (h, v) y una luz (d, n). Empieza por donde termina la bajada
   F.carga = (f, m, cu) => S[f + m] || (S[f + m] = (async () => {
     const k = f + m, C = CLA[f], D = C[m], z = { T: [], f, m, listo: false, hay: 0 }, ini = 9.4, L = [...Array(D.n).keys()].sort((a, b) => Math.abs(a - ini) - Math.abs(b - ini)), chico = f == 'v' && (navigator.deviceMemory || 8) <= 3; F[k] = z;

@@ -6,7 +6,7 @@ const B = document.body, quieto = matchMedia('(prefers-reduced-motion:reduce)').
 const PO = CAM.plano; // plano medido en la toma desde arriba, en metros
 const suave = x => x * x * (3 - 2 * x), tope = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mez = (a, b, t) => a + (b - a) * t;
 const pone = (m, x, y) => { const w = m[6] * x + m[7] * y + m[8]; return [(m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w]; };
-const PASEO = { h: 74, v: 74 }, INI = CLA.fin, V = { u: 0, k: INI, vel: 0, meta: null, pas: null, sel: 0, dia: 1, lim: 0, atr: 0, z: 0 }; // k: en qué punto de la vuelta está la cámara
+const PASEO = Giro.simple ? { h: CLA.fin, v: CLA.fin } : { h: 74, v: 74 }, INI = CLA.fin, V = { u: 0, k: INI, vel: 0, meta: null, pas: null, sel: 0, dia: 1, lim: 0, atr: 0, z: 0 }; // k: en qué punto de la vuelta está la cámara
 let fmt = 'h', G = CAM.h, W = 1, H = 1, E = 1, R = { x: 0, y: 0, w: 1, h: 1 }, P = CAM.h.d[14], fase = 'ini', quiereDia = false, arr = null, corre_ = false, sucio = true;
 let M = 'j', PR = 0, F, HO, C = null, X = null;
 const ONM = [1, 1, 1, 1], CEM = [0, 0, 0, 0], est = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
@@ -55,7 +55,7 @@ let quiso = 0; function espera() { if (quiso && peli) { quiso = 0; ent.textConte
 // las fotos del giro: primero las de la luz que hace falta; la otra se baja solo si se elige un turno de esa luz
 function cargaLuz() { const f = fmt, m = quiereDia ? 'd' : 'n'; return Giro.sirve ? Giro.carga(f, m, dibuja).then(() => { calienta(f + m); dibuja(); }, () => 0) : null; }
 // el primer dibujo en 3D es el más lento: se hace de antemano, sin que se vea, así al llegar ya está en marcha
-let tibio = ''; function calienta(q) { if (tibio == q || fase != 'ini') return; tibio = q; letras(); const k = V.k, d = V.dia, L = [DUR - .45, DUR - .3, DUR - .15, DUR].map(kDe).concat(66, PASEO[fmt]); let i = 0; const e = () => { if (fase != 'ini') return; V.dia = q[1] == 'd' ? 1 : 0; V.k = L[i++]; const ul = i > L.length - 2, ar = Giro.arr[2]; if (ul) { est.forEach(e => { e[3] = 1; e[0] = 1; }); Giro.arr[2] = 1; } pinta1(); if (ul) { est.forEach(e => e.fill(0)); Giro.arr[2] = ar; } V.k = k; V.dia = d; if (i < L.length) requestAnimationFrame(e); }; requestAnimationFrame(e); }
+let tibio = ''; function calienta(q) { if (Giro.simple || tibio == q || fase != 'ini') return; tibio = q; letras(); const k = V.k, d = V.dia, L = [DUR - .45, DUR - .3, DUR - .15, DUR].map(kDe).concat(66, PASEO[fmt]); let i = 0; const e = () => { if (fase != 'ini') return; V.dia = q[1] == 'd' ? 1 : 0; V.k = L[i++]; const ul = i > L.length - 2, ar = Giro.arr[2]; if (ul) { est.forEach(e => { e[3] = 1; e[0] = 1; }); Giro.arr[2] = 1; } pinta1(); if (ul) { est.forEach(e => e.fill(0)); Giro.arr[2] = ar; } V.k = k; V.dia = d; if (i < L.length) requestAnimationFrame(e); }; requestAnimationFrame(e); }
 const planea = () => { if (fase == 'ini') filma(); else cargaLuz(); };
 Giro.perdio = () => location.reload();
 
@@ -69,7 +69,7 @@ function arranca(v) { // v: velocidad si va sola; 0 si la lleva el dedo
 }
 // el final de la filmación y las fotos del giro muestran lo mismo en el mismo momento: se pasa de una a la otra en movimiento, sin frenar
 const luzF = () => cual[1] == 'd' ? 1 : 0;
-function junta(p) { const ok = p > DUR - .48 && Giro.sirve && Giro.puede(cual, V.k); if (ok && Giro.libre()) { V.dia = luzF(); pinta1(); } B.classList.toggle('hay', ok && p > DUR - .22); }
+function junta(p) { const ok = p > DUR - (Giro.simple ? .04 : .48) && Giro.sirve && Giro.puede(cual, V.k); if (ok && Giro.libre()) { V.dia = luzF(); pinta1(); } B.classList.toggle('hay', ok && p > DUR - (Giro.simple ? .02 : .22)); }
 function sigue(t) {
   if (fase != 'vuela' || yendo) return; const p = Rollo.paso(t, solo, ges && ges.on), m = Rollo.meta; V.u = uDe(p); V.k = kDe(p); junta(p); if (fmt == 'v' || R.w > W + 1) { if (R.w > W + 1) ubica(); encuadra(); }
   if (m > DUR - .05 && p > DUR - .06) return llega(); if (m < .03 && p < .035 && !(ges && ges.on)) return inicio();
@@ -84,7 +84,7 @@ function llega() { // las fotos toman el lugar del último cuadro, sin que se no
   const tasa = Rollo.tasa(); window.Mide && Mide.anota('pelicula', Rollo.calidad()); Rollo.frena(); B.classList.remove('para'); solo = 0; bloW = performance.now() - uW < 400;
   const ti = performance.now(), mp = cual[1], m = Giro.puede && Giro.puede(fmt + mp, INI) ? mp : quiereDia ? 'd' : 'n', p = Rollo.pos(), vi_ = p > DUR - .5, ra = vi_ ? tope(tasa, 0, 2) : 0; for (const e of est) e.fill(0);
   V.u = 190; V.z = 0; V.k = quieto ? PASEO[fmt] : vi_ ? kDe(p) : INI; V.meta = null; V.vel = 0; V.dia = m == 'd' ? 1 : 0; ubica(); encuadra();
-  const va = de => { yendo = 0; window.Mide && Mide.anota('esperaFotos', Math.round(performance.now() - ti)); if (!quieto && !V.fijo) { V.vel = de ? 0 : ra * CLA.rit * 60; V.w = 2.4; V.meta = parada(PASEO[fmt]); } pinta1(); B.classList.add('hay'); pasa('adentro'); cajon(); dibuja(); setTimeout(() => { if (fase == 'adentro' && !vuelta) { B.classList.remove('rueda'); peli == 1 && Rollo.apresta(DUR); } }, 1900); if (!V.vio) { V.vio = 1; aviso(matchMedia('(pointer:fine)').matches ? 'Arrastrá para girar' : 'Deslizá de costado para girar'); setTimeout(() => fase == 'adentro' && $('pis').classList.remove('ve'), 5200); } };
+  const va = de => { yendo = 0; window.Mide && Mide.anota('esperaFotos', Math.round(performance.now() - ti)); if (!quieto && !V.fijo) { V.vel = de || Giro.simple ? 0 : ra * CLA.rit * 60; V.w = 2.4; V.meta = parada(PASEO[fmt]); } pinta1(); B.classList.add('hay'); pasa('adentro'); cajon(); dibuja(); setTimeout(() => { if (fase == 'adentro' && !vuelta) { B.classList.remove('rueda'); peli == 1 && Rollo.apresta(DUR); } }, 1900); if (!V.vio) { V.vio = 1; aviso(matchMedia('(pointer:fine)').matches ? 'Arrastrá para girar' : 'Deslizá de costado para girar'); setTimeout(() => fase == 'adentro' && $('pis').classList.remove('ve'), 5200); } };
   if (!Giro.sirve || Giro.puede(fmt + m, V.k)) return va(); let n = 0; cargaLuz(); const e = () => Giro.puede(fmt + m, V.k) || ++n > 600 ? va(1) : setTimeout(e, 50); e();
 }
 // dejar las canchas: la cámara vuelve al punto donde terminó la entrada y desde ahí se recorre al revés
