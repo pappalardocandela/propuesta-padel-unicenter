@@ -7,7 +7,7 @@ const PO = CAM.plano; // plano medido en la toma desde arriba, en metros
 const suave = x => x * x * (3 - 2 * x), tope = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mez = (a, b, t) => a + (b - a) * t;
 const pone = (m, x, y) => { const w = m[6] * x + m[7] * y + m[8]; return [(m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w]; };
 const PASEO = Giro.simple ? { h: CLA.fin, v: CLA.fin } : { h: 74, v: 74 }, INI = CLA.fin, V = { u: 0, k: INI, vel: 0, meta: null, pas: null, sel: 0, dia: 1, lim: 0, atr: 0, z: 0 }; // k: en qué punto de la vuelta está la cámara
-let fmt = 'h', G = CAM.h, W = 1, H = 1, E = 1, R = { x: 0, y: 0, w: 1, h: 1 }, P = CAM.h.d[14], fase = 'ini', quiereDia = false, arr = null, corre_ = false, sucio = true;
+let fmt = 'h', G = CAM.h, W = 1, H = 1, Y = 0, E = 1, R = { x: 0, y: 0, w: 1, h: 1 }, P = CAM.h.d[14], fase = 'ini', quiereDia = false, arr = null, corre_ = false, sucio = true;
 let M = 'j', PR = 0, F, HO, C = null, X = null;
 const ONM = [1, 1, 1, 1], CEM = [0, 0, 0, 0], est = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
 const vi = $('vi'), vr = $('vr'), po = $('po'), vu = $('vu'), esc = $('esc'), fij = $('fijo'), ent = $('ent');
@@ -22,19 +22,22 @@ const med = (m, k) => { const o = enK(k, m); let a = 9, b = -9; for (const c of 
 function ubica() {
   const a = G.w / G.h; let w, h, x, y;
   if (fmt == 'v') { // en pantallas muy finitas la filmación se recorta a los costados; al llegar se aleja hasta que entran las cuatro canchas
-    const w0 = Math.max(W, H * ESV.a), h0 = w0 / a, y0 = Math.max(H * .42 - h0 * .44, H - h0) - H * .075, h1 = W / a, y1 = Math.max(H * .345 - h1 * .44, H - 250 - h1, Math.min((W < 900 ? 90 : 88) - h1 * .267, H - 288 - h1 * .53)), z = suave(V.z); w = mez(w0, W, z); h = w / a; x = (W - w) / 2; y = w0 > W + 6 ? mez(y0, y1, z) : mez(y0, Math.max(y0, y1), z); }
+    const T = H + Y, w0 = Math.max(W, T * ESV.a), h0 = w0 / a, y9 = Math.max(H * .42 - h0 * .44, H - h0) - H * .075, y0 = Y ? Math.max(y9, T - h0) : y9, h1 = W / a, y1 = Math.max(H * .345 - h1 * .44, H - 250 - h1, Math.min((W < 900 ? 90 : 88) - h1 * .267, H - 288 - h1 * .53)), z = suave(V.z); w = mez(w0, W, z); h = w / a; x = (W - w) / 2; y = w0 > W + 6 ? mez(y0, y1, z) : mez(y0, Math.max(y9, y1), z); }
   else { w = Math.max(W, H * a); h = w / a; y = (H - h) * (H < 520 ? 1 : .72); x = w > W + 1 ? tope(W / 2 - med(V.dia >= .5 ? 'd' : 'n', V.k) * w, W - w, 0) : (W - w) / 2; }
   R = { x: Math.round(x * E) / E, y: Math.round(y * E) / E, w, h };
 }
 function encuadra() { // la filmación: arranca con el nombre en su lugar y termina justo donde empieza el giro
   const q = suave(tope((V.u - 88) / 58)); let w, h, x, y;
-  if (fmt == 'v') { w = R.w; h = w / ESV.a; x = R.x; y = mez(tope(H * .42 - h * .42, H - h, 0), R.y - ESV.y * h, q); }
+  if (fmt == 'v') { w = R.w; h = w / ESV.a; x = R.x; y = mez(tope(H * .42 - h * .42, H + Y - h, 0), R.y - ESV.y * h, q); }
   else { w = R.w; h = R.h; y = mez((H - h) / 2, R.y, q); x = mez((W - w) / 2, R.x, q); }
   for (const e of [vi, vr, po]) { e.style.width = w + 'px'; e.style.height = h + 'px'; e.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`; }
 }
+// iPhone: la barra de Safari es de vidrio y deja ver lo que sigue abajo. La escena llega hasta el borde del telefono; los botones quedan arriba de la barra
+const IOS = window.CSS && CSS.supports('-webkit-touch-callout', 'none'), debajo = (w, h) => (IOS || window.__ios) && h > w && w < 600 && ($('sv') || 0).offsetHeight > 0 ? (s => Math.round(tope(s - ([852, 874, 912, 932, 956].includes(s) ? 57 : 44) - h, 0, 190)))(Math.max(screen.width, screen.height)) : 0;
 function mide(ya) {
-  const w = fij.clientWidth, h = fij.clientHeight, f = w > h * 1.08 ? 'h' : 'v'; if (!ya && w == W && h == H) return;
-  const cam = f != fmt || ya; fmt = f; G = CAM[f]; W = w; H = h; E = Math.min(devicePixelRatio || 1, f == 'v' && w < 700 ? 2.5 : 2); Giro.tam(Math.round(W * E), Math.round(H * E)); ubica(); encuadra(); $('pin').style.setProperty('--t', (f == 'v' ? 18 : 34) + 'px');
+  const w = fij.clientWidth, h = fij.clientHeight - Y, y = debajo(w, h); if (y != Y) { Y = y; fij.style.setProperty('--bj', Y + 'px'); ya = ya || 0; W = 0; }
+  const f = w > h * 1.08 ? 'h' : 'v'; if (!ya && w == W && h == H) return;
+  const cam = f != fmt || ya; fmt = f; G = CAM[f]; W = w; H = h; E = Math.min(devicePixelRatio || 1, f == 'v' && w < 700 ? 2.5 : 2); Giro.tam(Math.round(W * E), Math.round((H + Y) * E)); ubica(); encuadra(); $('pin').style.setProperty('--t', (f == 'v' ? 18 : 34) + 'px');
   if (cam) { po.src = `v/ini_${f}.webp`; if (fase == 'vuela') llega(); filma(); } dibuja();
 }
 
@@ -84,14 +87,14 @@ function llega() { // las fotos toman el lugar del último cuadro, sin que se no
   const tasa = Rollo.tasa(); window.Mide && Mide.anota('pelicula', Rollo.calidad()); Rollo.frena(); B.classList.remove('para'); solo = 0; bloW = performance.now() - uW < 400;
   const ti = performance.now(), mp = cual[1], m = Giro.puede && Giro.puede(fmt + mp, INI) ? mp : quiereDia ? 'd' : 'n', p = Rollo.pos(), vi_ = p > DUR - .5, ra = vi_ ? tope(tasa, 0, 2) : 0; for (const e of est) e.fill(0);
   V.u = 190; V.z = 0; V.k = quieto ? PASEO[fmt] : vi_ ? kDe(p) : INI; V.meta = null; V.vel = 0; V.dia = m == 'd' ? 1 : 0; ubica(); encuadra();
-  const va = de => { yendo = 0; window.Mide && Mide.anota('esperaFotos', Math.round(performance.now() - ti)); if (!quieto && !V.fijo) { V.vel = de || Giro.simple ? 0 : ra * CLA.rit * 60; V.w = 2.4; V.meta = parada(PASEO[fmt]); } pinta1(); B.classList.add('hay'); pasa('adentro'); cajon(); dibuja(); setTimeout(() => { if (fase == 'adentro' && !vuelta) { B.classList.remove('rueda'); peli == 1 && Rollo.apresta(DUR); } }, 1900); if (!V.vio) { V.vio = 1; aviso(matchMedia('(pointer:fine)').matches ? 'Arrastrá para girar' : 'Deslizá de costado para girar'); setTimeout(() => fase == 'adentro' && $('pis').classList.remove('ve'), 5200); } };
+  const va = de => { yendo = 0; window.Mide && Mide.anota('esperaFotos', Math.round(performance.now() - ti)); if (!quieto && !V.fijo) { V.vel = de || Giro.simple ? 0 : ra * CLA.rit * 60; V.w = 2.4; V.meta = parada(PASEO[fmt]); } pinta1(); B.classList.add('hay'); if (Y && !quieto) { B.classList.add('posa'); setTimeout(() => B.classList.remove('posa'), 1050); } pasa('adentro'); cajon(); dibuja(); setTimeout(() => { if (fase == 'adentro' && !vuelta) { B.classList.remove('rueda'); peli == 1 && Rollo.apresta(DUR); } }, 1900); if (!V.vio) { V.vio = 1; aviso(matchMedia('(pointer:fine)').matches ? 'Arrastrá para girar' : 'Deslizá de costado para girar'); setTimeout(() => fase == 'adentro' && $('pis').classList.remove('ve'), 5200); } };
   if (!Giro.sirve || Giro.puede(fmt + m, V.k)) return va(); let n = 0; cargaLuz(); const e = () => Giro.puede(fmt + m, V.k) || ++n > 600 ? va(1) : setTimeout(e, 50); e();
 }
 // dejar las canchas: la cámara vuelve al punto donde terminó la entrada y desde ahí se recorre al revés
 function sube(v) {
   if (fase != 'adentro' || V.lim || vuelta) return; if (quieto || peli != 1 || cual[0] != fmt) { Rollo.frena(); return inicio(); }
   vuelta = 1; solo = v; arr = null; esc.classList.remove('ag'); if (C) { C = null; enfoca(0); pinta(); } $('pis').classList.remove('ve'); B.classList.add('gira'); Rollo.apresta(DUR); if (v) Rollo.meta = 0; V.pas = null; V.meta = INI; V.w = 12; V.z0 = 1; dibuja();
-  const t0 = performance.now(), e = () => { const t = performance.now() - t0; if (t < 90 || (t < 420 && Math.abs(V.k - INI) > .25)) return requestAnimationFrame(e); B.classList.add('rueda'); requestAnimationFrame(() => requestAnimationFrame(() => { vuelta = 0; V.w = 0; V.z = V.z0 = 0; V.meta = null; pasa('vuela'); B.classList.remove('gira'); sigue(performance.now()); })); }; e();
+  const t0 = performance.now(), e = () => { const t = performance.now() - t0; if (t < 90 || (t < (Y ? 620 : 420) && (Math.abs(V.k - INI) > .25 || (Y && V.z > .01)))) return requestAnimationFrame(e); B.classList.add('rueda'); requestAnimationFrame(() => requestAnimationFrame(() => { vuelta = 0; V.w = 0; V.z = V.z0 = 0; V.meta = null; ubica(); encuadra(); pasa('vuela'); B.classList.remove('gira'); sigue(performance.now()); })); }; e();
 }
 addEventListener('scroll', () => { if (scrollY > 1) tFue = performance.now(); }, { passive: true }); // recién llegó arriba: ese impulso no cuenta
 const PASADA = 2.8, arriba = () => scrollY <= 1 && !dl.open; // cuántos segundos de filmación recorre un dedo de punta a punta de la pantalla
@@ -136,12 +139,13 @@ function pinta1() {
 let ant = 0; function dibuja() { sucio = true; if (!corre_ && fase == 'adentro') { corre_ = true; ant = performance.now(); requestAnimationFrame(paso); } }
 const hacia = (a, b, q) => Math.abs(b - a) <= q ? b : a + Math.sign(b - a) * q;
 function paso(t) {
+  if (fase != 'adentro') { corre_ = false; return; }
   const dr = t - ant, dt = Math.min(.1, dr / 1000); ant = t; let otra = false; if (window.Mide && (arr && arr.m || V.vel || V.pas)) Mide.giro(dr);
   if (V.pas) { V.k = Giro.CERO + (V.pas.u - Giro.CERO) / 2 * (1 - Math.cos((t - V.pas.t) / 1000 * V.pas.w + V.pas.f)); otra = sucio = true; }
   else if (arr) { if (arr.m && arr.o != null && arr.o != V.k) { V.k += (arr.o - V.k) * (1 - Math.exp(-dt * 24)); if (Math.abs(arr.o - V.k) < .004) V.k = arr.o; else otra = true; sucio = true; } }
   else if (V.meta != null) { const w = V.w || 5.2, x = V.k - V.meta, c = V.vel + w * x, e = Math.exp(-w * dt); V.k = tope(V.meta + (x + c * dt) * e, Giro.CERO, Math.max(ultimo(), V.meta)); V.vel = (V.vel - w * c * dt) * e; if (Math.abs(V.k - V.meta) < .012 && Math.abs(V.vel) < .3) { V.k = V.meta; V.meta = null; V.vel = 0; V.w = 0; } otra = sucio = true; }
   else if (V.k > ultimo()) { V.meta = parada(ultimo()); otra = sucio = true; }
-  { const z = V.z0 ? 0 : 1; if (V.z != z) { V.z = quieto ? z : hacia(V.z, z, dt / (z ? 1.9 : .34)); otra = sucio = true; } }
+  { const z = V.z0 || (V.lim && Y) ? 0 : 1; if (V.z != z) { V.z = quieto ? z : hacia(V.z, z, dt / (V.z0 ? Y ? .5 : .34 : 1.9)); otra = sucio = true; } }
   const di = quiereDia ? 1 : 0; if (V.dia != di) { if (!Giro.sirve || Giro.puede(fmt + (di ? 'd' : 'n'), tope(V.k, Giro.CERO, ultimo()))) { V.dia = quieto ? di : hacia(V.dia, di, dt / .9); sucio = otra = true; } }
   if ((V.dia < .5) != V.ns) { V.ns = V.dia < .5; B.classList.toggle('dia', !V.ns); }
   // lo pintado sobre el césped cambia de a poco: la cancha ocupada se tiñe de punta a punta
