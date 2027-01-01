@@ -22,7 +22,7 @@ const med = (m, k) => { const o = enK(k, m); let a = 9, b = -9; for (const c of 
 function ubica() {
   const a = G.w / G.h; let w, h, x, y;
   if (fmt == 'v') { // en pantallas muy finitas la filmación se recorta a los costados; al llegar se aleja hasta que entran las cuatro canchas
-    const T = H + Y, w0 = Math.max(W, T * ESV.a), h0 = w0 / a, y9 = Math.max(H * .42 - h0 * .44, H - h0) - H * .075, y0 = Y ? Math.max(y9, T - h0) : y9, h1 = W / a, y1 = Math.max(H * .345 - h1 * .44, H - 250 - h1, Math.min((W < 900 ? 90 : 88) - h1 * .267, H - 288 - h1 * .53)), z = suave(V.z); w = mez(w0, W, z); h = w / a; x = (W - w) / 2; y = w0 > W + 6 ? mez(y0, y1, z) : mez(y0, Math.max(y9, y1), z); }
+    const T = H + Y, w0 = Math.max(W, T * ESV.a), h0 = w0 / a, y9 = Math.max(H * .42 - h0 * .44, H - h0) - H * .075, y0 = Math.max(y9, T - h0), h1 = W / a, y1 = Math.max(H * .345 - h1 * .44, H - 250 - h1, Math.min((W < 900 ? 90 : 88) - h1 * .267, H - 288 - h1 * .53)), z = suave(V.z); w = mez(w0, W, z); h = w / a; x = (W - w) / 2; y = w0 > W + 6 ? mez(y0, y1, z) : mez(y0, Math.max(y9, y1), z); }
   else { w = Math.max(W, H * a); h = w / a; y = (H - h) * (H < 520 ? 1 : .72); x = w > W + 1 ? tope(W / 2 - med(V.dia >= .5 ? 'd' : 'n', V.k) * w, W - w, 0) : (W - w) / 2; }
   R = { x: Math.round(x * E) / E, y: Math.round(y * E) / E, w, h };
 }
@@ -83,12 +83,13 @@ async function filma() {
   catch (e) { if (sigo()) { falta = 0; peli = 'no'; espera(); } }
   await cargaLuz(); const flo = () => Giro.flojo && Giro[n] && Giro[n].mejora && sigo();
   if (flo()) await Giro[n].mejora(12, 3, quieta).catch(() => 0); // después de las fotos, la misma filmación al revés, para poder volver al logo
+  if (!fina) for (let i = 0; i < 25 && fase == 'ini' && sigo(); i++) await new Promise(r => setTimeout(r, 200)); // en el celu, no gastar datos si la persona no va a entrar
   try { const b = sigo() && peli == 1 && await trae(arch('sale', n), sigo); await quieta(); if (b && sigo()) { await Rollo.carga('vta', b); if (fase == 'adentro' && !vuelta) { B.classList.remove('rueda'); Rollo.apresta(DUR); } window.Mide && Mide.anota('vueltaLista', Mide.desde()); } } catch (e) { }
   if (flo()) Giro[n].mejora(12, 0, quieta).catch(() => 0);
 }
 let quiso = 0; function espera() { if (quiso && peli) { quiso = 0; ent.textContent = 'Entrar a las canchas'; return arranca(VEL); } if (quiso) ent.textContent = `Cargando ${Math.round((1 - falta) * 100)}%`; }
 // las fotos del giro: primero las de la luz que hace falta; la otra se baja solo si se elige un turno de esa luz
-function cargaLuz() { cifras(); Giro.flojo = veloz > 0 && veloz < 1.4e6; const f = fmt, m = quiereDia ? 'd' : 'n'; return Giro.sirve ? Giro.carga(f, m, dibuja, fase == 'adentro' ? (V.k - Giro.CERO) / Giro.PASO : 9.4).then(() => { calienta(f + m); dibuja(); const z = Giro[f + m]; if (fase == 'adentro' && z && z.mejora && cual != f + m) z.mejora((V.k - Giro.CERO) / Giro.PASO, 0, quieta).catch(() => 0); }, () => 0) : null; }
+function cargaLuz() { cifras(); Giro.flojo = !window.SINLIV && veloz > 0 && veloz < 1.4e6; const f = fmt, m = quiereDia ? 'd' : 'n'; return Giro.sirve ? Giro.carga(f, m, dibuja, fase == 'adentro' ? (V.k - Giro.CERO) / Giro.PASO : 9.4).then(() => { calienta(f + m); dibuja(); const z = Giro[f + m]; if (fase == 'adentro' && z && z.mejora && cual != f + m) z.mejora((V.k - Giro.CERO) / Giro.PASO, 0, quieta).catch(() => 0); }, () => 0) : null; }
 // el primer dibujo en 3D es el más lento: se hace de antemano, sin que se vea, así al llegar ya está en marcha
 let tibio = ''; function calienta(q) { if (Giro.simple || tibio == q || fase != 'ini') return; tibio = q; letras(); const k = V.k, d = V.dia, L = [P0, 6.7, P1].map(kC).concat(56, 66, PASEO[fmt]); let i = 0; const e = () => { if (fase != 'ini') return; V.dia = q[1] == 'd' ? 1 : 0; V.k = L[i++]; const ul = i > L.length - 2, ar = Giro.arr[2]; if (ul) { est.forEach(e => { e[3] = 1; e[0] = 1; }); Giro.arr[2] = 1; } pinta1(); if (ul) { est.forEach(e => e.fill(0)); Giro.arr[2] = ar; } V.k = k; V.dia = d; if (i < L.length) requestAnimationFrame(e); }; requestAnimationFrame(e); }
 // con la cámara quieta se va dejando a mano la otra luz: en compu, entera; en el celu, solo las fotos de donde está la cámara
@@ -157,6 +158,7 @@ addEventListener('scroll', () => { if (scrollY > 1) tFue = performance.now(); },
 const PASADA = 2.8, arriba = () => scrollY <= 1 && !dl.open; // cuántos segundos de filmación recorre un dedo de punta a punta de la pantalla
 const manda = () => { if (solo) { solo = 0; Rollo.meta = Rollo.pos(); } }; // el que toca le saca el mando al botón
 esc.addEventListener('click', () => { Rollo.destraba(); if (fase == 'ini') entra(); else if (fase == 'vuela' && B.classList.contains('para')) { solo = VEL; Rollo.meta = DUR; $('pis').classList.remove('ve'); } });
+const fina = matchMedia('(pointer:fine)').matches; if (fina) document.querySelector('#ini span').textContent = 'Bajá con la rueda para entrar';
 ent.onclick = e => { e.stopPropagation(); entra(); }; $('alto').onclick = () => { if (scrollY > 1) return aCanchas(); sube(1.8); };
 addEventListener('wheel', e => {
   if (e.ctrlKey || dl.open) return; const t = performance.now(), hueco = t - uW, d = e.deltaY * (e.deltaMode == 1 ? 33 : e.deltaMode == 2 ? H : 1); uW = t;
@@ -207,7 +209,7 @@ function paso(t) {
   }
   else if (V.meta != null) { const w = V.w || 5.2, x = V.k - V.meta, c = V.vel + w * x, e = Math.exp(-w * dt); V.k = tope(V.meta + (x + c * dt) * e, Giro.CERO, Math.max(ultimo(), V.meta)); V.vel = (V.vel - w * c * dt) * e; if (Math.abs(V.k - V.meta) < .012 && Math.abs(V.vel) < .3) { V.k = V.meta; V.meta = null; V.vel = 0; V.w = 0; } otra = sucio = true; }
   else if (V.k > ultimo()) { V.meta = parada(ultimo()); otra = sucio = true; }
-  if (!V.vl) { if (V.ui < 2 && !vuelta) muestra(2); const z = vuelta || (V.lim && Y) ? 0 : 1; if (V.z != z) { V.z = quieto ? z : hacia(V.z, z, dt / 1.9); otra = sucio = true; } }
+  if (!V.vl) { if (V.ui < 2 && !vuelta) muestra(2); const z = vuelta || (V.lim && fmt == 'v') ? 0 : 1; if (V.z != z) { V.z = quieto ? z : hacia(V.z, z, dt / 1.9); otra = sucio = true; } }
   const di = vuelta ? luzF() : quiereDia ? 1 : 0; if (V.dia != di) { if (!Giro.sirve || Giro.puede(fmt + (di ? 'd' : 'n'), tope(V.k, Giro.CERO, ultimo()))) { V.dia = quieto ? di : hacia(V.dia, di, dt / .9); sucio = otra = true; } }
   if ((V.dia < .5) != V.ns) { V.ns = V.dia < .5; B.classList.toggle('dia', !V.ns); }
   // lo pintado sobre el césped cambia de a poco: la cancha ocupada se tiñe de punta a punta
@@ -240,7 +242,7 @@ function limpio(si) {
 /* ---------- pantalla ---------- */
 const prof = () => CLUB.profes[PR], elegibles = h => M == 'p' ? Club.partidos(F, h) : Club.libres(F, h), sirve = h => !Club.paso(F, h) && (M != 'c' || Club.profeLibre(prof(), F, h)) && elegibles(h).length > 0;
 const mejor = () => CLUB.horas.find(h => h >= '20:00' && sirve(h)) || CLUB.horas.find(sirve) || null;
-const TXT = { j: ['Las azules están libres. En las bordó ya están jugando.', 'Tocá una cancha libre', 'Reservar'], c: ['Elegí profe y horario. La cancha está incluida en la clase.', 'Tocá una cancha libre', 'Reservar clase'], p: ['Partidos armados a los que les falta gente. Pagás solo tu parte.', 'Tocá un partido', 'Sumarme'] };
+const TXT = { j: ['Elegí una cancha libre. Las bordó ya están ocupadas.', 'Tocá una cancha libre', 'Reservar'], c: ['Elegí profe y horario. La cancha está incluida en la clase.', 'Tocá una cancha libre', 'Reservar clase'], p: ['Partidos armados a los que les falta gente. Pagás solo tu parte.', 'Tocá un partido', 'Sumarme'] };
 function corre(id) { const t = $(id), b = t.querySelector('[aria-pressed=true]'); if (b) t.scrollLeft = b.offsetLeft - t.offsetLeft - t.clientWidth / 2 + b.offsetWidth / 2; }
 // un solo cajón a la vez: qué, profe, día u hora
 // en el celu, en cambio, está todo a la vista: qué, día y hora, sin abrir nada
@@ -268,7 +270,7 @@ function pinta() {
   }
   letras(); dibuja();
   const q = HO ? `${largo(F)}, ${HO} a ${fin(HO)}` : '', pa = C && M == 'p' && Club.partido(F, HO, C);
-  $('res').innerHTML = !HO || Club.E.ll[F] ? (Club.E.ll[F] ? 'Cerrado por lluvia.' : M == 'p' ? 'No hay partidos ese día.' : 'No quedan horarios ese día.') + '<br><span>Probá con otro día.</span>' : C ? `<b>Cancha ${C}, ${M == 'c' ? 'desde ' + pesos(CLUB.clase[4]) : pesos(M == 'p' ? CLUB.precio(HO) / 4 : CLUB.precio(HO))}</b><br><span>${q}${pa ? '. Nivel ' + pa.cat : ''}</span>` : (n => `<b>${n} ${M == 'p' ? (n == 1 ? 'partido con lugar' : 'partidos con lugar') : n == 1 ? 'cancha libre' : 'canchas libres'}</b><br><span>${M == 'p' ? 'Tocá la cancha para sumarte' : n == 1 ? 'Tocala para elegirla' : 'Tocá una azul. Precios de ejemplo'}</span>`)(elegibles(HO).length);
+  $('res').innerHTML = !HO || Club.E.ll[F] ? (Club.E.ll[F] ? 'Cerrado por lluvia.' : M == 'p' ? 'No hay partidos ese día.' : 'No quedan horarios ese día.') + '<br><span>Probá con otro día.</span>' : C ? `<b>Cancha ${C}, ${M == 'c' ? 'desde ' + pesos(CLUB.clase[4]) : pesos(M == 'p' ? CLUB.precio(HO) / 4 : CLUB.precio(HO))}</b><br><span>${q}${pa ? '. Nivel ' + pa.cat : ''}</span>` : (n => `<b>${n} ${M == 'p' ? (n == 1 ? 'partido con lugar' : 'partidos con lugar') : n == 1 ? 'cancha libre' : 'canchas libres'}</b><br><span>${M == 'p' ? 'Tocá la cancha para sumarte' : n == 1 ? 'Tocala para elegirla' : 'Tocá una. Las bordó están ocupadas'}</span>`)(elegibles(HO).length);
   $('seg').disabled = !C; $('seg').textContent = TXT[M][2]; misTurnos(); club();
 }
 function elige(c) { if (!HO || !elegibles(HO).includes(c)) return; C = C == c ? null : c; enfoca(C); pinta(); }
@@ -297,7 +299,7 @@ function ficha() {
 ${M == 'p' ? '' : `<fieldset><legend>¿Cuánto pagás ahora?</legend><label class="op"><input type="radio" name="q" value=".5" checked>Seña del 50%<b id="q5"></b></label><label class="op"><input type="radio" name="q" value="1">Todo<b id="q1"></b></label>${M == 'j' ? '<label class="op"><input type="radio" name="q" value=".25">Mi parte, somos 4<b id="q2"></b></label>' : ''}</fieldset>`}
 ${CLUB.extras.map(e => `<div class="ex"><p>${e.n}, ${pesos(e.p)}<small>${e.d}</small></p><button type="button" data-ex="${e.id}|-1" aria-label="Sacar ${e.n}">−</button><output id="o${e.id}">0</output><button type="button" data-ex="${e.id}|1" aria-label="Sumar ${e.n}">+</button></div>`).join('')}
 ${M == 'j' ? `<label class="op" ${malas.length ? 'style="opacity:.7"' : ''}><input type="checkbox" id="rep" ${malas.length ? 'disabled' : ''}><span>Turno fijo, 4 semanas<br><small class="no">${malas.length ? 'El ' + largo(malas[0].f).toLowerCase() + ' ya está ocupada' : 'Mismo día, hora y cancha'}</small></span></label>` : ''}
-<p class="reg">${tarde ? 'Faltan menos de ' + CLUB.cancelar + ' horas: si cancelás, se pierde la seña.' : `Cancelás gratis hasta el <b>${cuando(li_)}</b>. Después se pierde la seña.`} Si llueve y el club cierra, lo cambiás de día o te devuelven todo.</p><p class="no">Es una demostración: no se reserva de verdad y tus datos quedan solo en este equipo.</p>
+<p class="reg">${tarde ? 'Faltan menos de ' + CLUB.cancelar + ' horas: si cancelás, se pierde la seña.' : `Cancelás gratis hasta el <b>${cuando(li_)}</b>. Después se pierde la seña.`} Si llueve y el club cierra, lo cambiás de día o te devuelven todo.</p><p class="no">Es una demostración: los precios son de ejemplo, no se reserva de verdad y tus datos quedan solo en este equipo.</p>
 <div class="pie"><p class="er" id="er" role="alert" hidden></p><button class="ok" id="pag">Ir a pagar</button></div></form>`); cuenta();
 }
 function pago() {
@@ -324,7 +326,7 @@ document.addEventListener('click', e => {
 });
 addEventListener('keydown', e => { if (fase != 'adentro' || dl.open) return; if (V.lim) { limpio(0); $('lim').focus({ preventScroll: true }); } else if (e.key == 'Escape' && AB) cajon(null, 1); });
 document.addEventListener('input', e => { const i = e.target; if (i.id == 'nom' || i.id == 'tel') { Club.E[i.id] = i.value; Club.guarda(); $('er').hidden = true; } else if (i.name == 'van') { X.van = +i.value; cuenta(); } else if (i.name == 'q') { X.q = +i.value; cuenta(); } else if (i.id == 'rep') { X.rep = +i.checked; cuenta(); } });
-document.addEventListener('submit', e => { e.preventDefault(); const n = $('nom').value.trim(), t = $('tel').value.trim(), x = $('er'); Club.E.nom = n; Club.E.tel = t; x.hidden = true; if (!n || t.replace(/\D/g, '').length < 8) { x.hidden = false; x.textContent = n ? 'Revisá el WhatsApp: faltan números.' : 'Falta tu nombre.'; $(n ? 'tel' : 'nom').focus(); return; } Club.guarda(); pago(); });
+document.addEventListener('submit', e => { e.preventDefault(); const n = $('nom').value.trim(), t = $('tel').value.trim(), x = $('er'); Club.E.nom = n; Club.E.tel = t; x.hidden = true; if (!n || t.replace(/\D/g, '').length < 8) { x.hidden = false; x.textContent = n ? 'Revisá el WhatsApp: faltan números.' : 'Falta tu nombre.'; { const c = $(n ? 'tel' : 'nom'); c.focus({ preventScroll: true }); c.scrollIntoView({ block: 'center' }); } return; } Club.guarda(); pago(); });
 
 /* ---------- arranque ---------- */
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; scrollTo(0, 0);

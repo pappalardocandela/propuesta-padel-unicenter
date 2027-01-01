@@ -16,7 +16,7 @@ const Pintado = window.Pintado = (() => {
     const k = JSON.stringify(L); if (k == ya) return false; ya = k; ult = L.map(l => ({ ...l })); x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, T, T);
     L.forEach((l, i) => { for (const lar of [1, 0]) {
       const cx = lar ? (i + .5) * 512 : (i % 2 + .5) * 1024, cy = lar ? 512 : 1024 + ((i >> 1) + .5) * 512, d = lar ? 3.45 * A : 0, e = lar ? 1.5 : 1.35, dx = lar ? 0 : -3.4 * A;
-      lar ? hueco(cx, cy + d, .9, 5.3) : hueco(cx + dx, cy, 3.6, .9); pon(l.n, cx + dx, cy + d, 2.35, e, 400, 0);
+      lar ? hueco(cx, cy + d, .9, 5.3) : hueco(cx + dx, cy, 3.6, .9); pon(l.n, cx + dx, cy + d, i ? 2.35 : 3.1, e, 400, 0); // la 1 está más lejos: un poco más grande para que se lea igual
       if (l.t) { lar ? hueco(cx, cy - d, .9, 3.4) : hueco(cx - dx, cy, 7.4, .9); pon(l.t, cx - dx, cy - d, 1.15, e, 500, .03); } } });
     return true; }, borra() { ya = ''; } };
 })();

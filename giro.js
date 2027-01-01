@@ -60,14 +60,16 @@ if(ver>.5){float f=yy*1800.,w=ss(0.,150.,f-254.)*(1.-ss(0.,66.,f-1126.));w=ss(.7
  float pi=(1.-w)*ss(.62,.72,yy),fo=max(fwidth(m.x),fwidth(m.y));if(pi>.01&&fo<.5){float gg=ss(.09,.03,fo),gm=(ru(m*16.)-.5)*gg+(ru(m*7.+3.)-.5)*.8+(ru(m*1.7)-.5)*.55+(ru(m*.45+9.)-.5)*.4;float li=dot(z,vec3(.3,.59,.11)),sa=max(z.g-max(z.r,z.b),0.);z*=1.+pi*gm*mix(.095,.055,li)*(1.-ss(.02,.07,sa));}
  col=mix(z,k.rgb,w);}
 vec2 mx=dFdx(m),my=dFdy(m);vec2 e=max(fwidth(m),vec2(.002));
+// de noche la cancha 1 salia celeste verdosa: se lleva al azul de las otras tres, sin tocar lineas ni gente
+bool no1=bor.r>.45;if(no1){vec2 h=clamp((vec2(10.3,5.3)-abs(m-pos[0].xy))/e+.5,0.,1.);col*=mix(vec3(1.),vec3(.5,.75,.95),h.x*h.y*ss(.2,.5,(col.b-col.r)/max(col.b,.05)));}
 for(int i=0;i<4;i++){vec2 q=m-pos[i].xy,b=abs(q);vec4 s=est[i];
  if((s.x>.002||s.y>.002||s.z>.002||s.w>.002)&&max(e.x,e.y)<.9&&b.x<13.&&b.y<8.){vec2 z=vec2(10.12,5.12)-b;vec2 h=clamp(z/e+.5,0.,1.);float en=h.x*h.y;
-  if(s.x>.002){float pa2=clamp((-10.12+20.24*s.x-q.x)/e.x+.5,0.,1.);float L=k.a;float lb=dot(bor,vec3(.299,.587,.114));vec3 r=L<lb*1.25?bor*L/lb:mix(bor*1.25,vec3(.93,.90,.90),(L-lb*1.25)/(1.-lb*1.25));col=mix(col,r,en*pa2*ss(.008,.05,L));}
+  if(s.x>.002){float pa2=clamp((-10.12+20.24*s.x-q.x)/e.x+.5,0.,1.);float L=k.a;float lb=dot(bor,vec3(.299,.587,.114));vec3 r=L<lb*1.25?bor*L/lb:mix(bor*1.25,vec3(.93,.90,.90),(L-lb*1.25)/(1.-lb*1.25));float cl=lu(k.rgb);col=mix(col,r,en*pa2*ss(.008,.05,L)*(1.-ss(.30,.42,cl-L)*(1.-ss(.05,.13,k.b-k.r))));}
   // el número y el estado van pintados en el césped: por debajo de rejas y jugadores, y con la luz que hay en ese lugar
   if(arr.z>.002&&s.w>.002&&en>.002){vec2 up=arr.xy,de=vec2(-up.y,up.x);float fi=float(i);bool lar=abs(up.x)>.5;vec2 w2=vec2(dot(q,de),dot(q,up)),es=lar?vec2(.1/4.,-.05*.5):vec2(.05*.5,-.1*.25),
    ce=lar?vec2((fi+.5)/4.,.25):vec2((mod(fi,2.)+.5)*.5,.5+(floor(fi*.5)+.5)*.25);
    vec4 g=textureGrad(Lt,ce+w2*es,vec2(dot(mx,de),dot(mx,up))*es,vec2(dot(my,de),dot(my,up))*es);float ha=g.g*en*arr.z*s.w,le=g.r*en*arr.z*s.w;
-   if(ha>.003){vec3 lj=t>0.?mix(lejo(A,pa),lejo(B,pb),t).rgb:lejo(A,pa).rgb;float lb=max(lu(lj),.05),ra=lu(k.rgb)/lb;if(s.x>.5){float bb=lu(bor);ra=k.a/bb;}
+   if(ha>.003){vec3 lj=t>0.?mix(lejo(A,pa),lejo(B,pb),t).rgb:lejo(A,pa).rgb;if(i==0&&no1)lj*=vec3(.5,.75,.95);float lb=max(lu(lj),.05),ra=lu(k.rgb)/lb;if(s.x>.5){float bb=lu(bor);ra=k.a/bb;}
     float so=ss(.42,.74,ra),li=ss(1.06,1.3,ra);vec3 fo=s.x>.5?bor*.92:lj*vec3(.62,.82,.96);
     col=mix(col,fo,ha*max(li,.42)*so);
     float sel=max(s.z,mio[i]);vec3 ti=mix(s.x>.5?vec3(.97,.80,.84):vec3(1.),vec3(1.,.82,.58),sel);ti*=mix(clamp(.80+.32*(min(ra,1.25)-.9)+.16*lb,.72,1.),1.,sel*.5);

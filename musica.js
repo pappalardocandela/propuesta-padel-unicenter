@@ -5,7 +5,7 @@
 const A = 2.31, B = 77.31; // el tema se repite igual cada 75 segundos: la vuelta no se nota
 const bs = [...document.querySelectorAll('.mus')], lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), fa = (u, a, b) => lim((u - a) / (b - a));
 let ac, ma, fi, gr, su, on = 0, cargando = 0, rl = 0;
-const marca = t => bs.forEach(b => { b.setAttribute('aria-pressed', !!on); b.querySelector('span').textContent = t || (on ? 'Sacar música' : 'Con música'); });
+const marca = t => bs.forEach(b => { b.setAttribute('aria-pressed', !!on); b.querySelector('span').textContent = t || (on ? 'Sacar música' : 'Poner música'); });
 function sigue() { // cada tanto acomoda el sonido a la parte del recorrido
   if (!on || !su) return; const u = window.__v ? __v.u : 190, t = ac.currentTime, q = .12, ab = fa(u, 6, 58), de = fa(u, 176, 190);
   fi.frequency.setTargetAtTime(260 * (18000 / 260) ** (ab ** 1.5), t, q); gr.gain.setTargetAtTime(3 * (1 - ab), t, q); ma.gain.setTargetAtTime(document.hidden ? 0 : .34 + .70 * ab - .50 * de, t, q);
