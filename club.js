@@ -1,6 +1,6 @@
 // Datos de ejemplo y reglas del club. Todo lo que cambia de un club a otro está acá.
 const CLUB = {
-  minutos: 90, cancelar: 12, guardar: 10,
+  minutos: 90, guardar: 10,
   horas: ['08:00', '09:30', '11:00', '12:30', '14:00', '15:30', '17:00', '18:30', '20:00', '21:30'],
   precio: h => h >= '18:00' ? 44000 : 36000,
   extras: [{ id: 'pa', n: 'Paleta', d: 'alquiler por el turno', p: 6000, max: 4 }, { id: 'pe', n: 'Tubo de pelotas', d: 'tres pelotas nuevas', p: 14000, max: 3 }],
@@ -27,30 +27,49 @@ const azar = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0
 
 const Club = (() => {
   const KEY = 'prendida-v1';
-  let E = { t: [], nom: '', tel: '', es: [], ll: {}, te: [] };
+  let E = { t: [], nom: '', tel: '', es: [], ll: {}, an: [], mo: {}, av: {} };
   try { E = { ...E, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { }
+  if (E.te) { E.an.push(...E.te.map((k, i) => ({ id: 'v' + i, f: k.slice(0, 10), h: k.slice(10, 15), c: +k.slice(15), nom: 'Reserva por teléfono', tel: '', to: CLUB.precio(k.slice(10, 15)), pg: 0 }))); delete E.te; } // versión anterior
   const guarda = () => { try { localStorage.setItem(KEY, JSON.stringify(E)); } catch (e) { } };
   const mio = (f, h, c) => E.t.find(t => t.ok && t.f == f && t.h == h && t.c == c);
   const paso = (f, h) => momento(f, h) < new Date();
   const base = (f, h, c) => azar(f + h + 'c' + c) < (h >= '18:00' ? .58 : .3);
-  const telefono = (f, h, c) => E.te.includes(f + h + c);
-  const partido = (f, h, c) => { // partido armado por otros, al que le falta gente
-    if (!base(f, h, c) || telefono(f, h, c)) return null; const a = azar(f + h + 'p' + c);
-    return a < .5 ? { faltan: a < .2 ? 2 : 1, cat: CLUB.categorias[azar(f + h + 'k' + c) * CLUB.categorias.length | 0] } : null;
+  // Los turnos de ejemplo salen siempre iguales. Lo que el club les cambia (cobrar, mover) se guarda aparte, en E.mo, con la clave del lugar original.
+  const NOM = ['Martín', 'Lucas', 'Sofía', 'Julián', 'Carla', 'Diego', 'Valeria', 'Nicolás', 'Paula', 'Federico', 'Agustina', 'Gonzalo', 'Romina', 'Ignacio', 'Florencia', 'Hernán'], APE = ['Sosa', 'Ferrari', 'Acosta', 'Medina', 'Rossi', 'Benítez', 'Molina', 'Castro', 'Ibarra', 'Peralta', 'Vega', 'Luna', 'Ojeda', 'Rivas'];
+  const abierto = (f, h, c) => { const a = azar(f + h + 'p' + c); return a < .5 ? { faltan: a < .2 ? 2 : 1, cat: CLUB.categorias[azar(f + h + 'k' + c) * CLUB.categorias.length | 0] } : null; };
+  const clave = (f, h, c) => { for (const k in E.mo) { const m = E.mo[k]; if (m.f == f && m.h == h && m.c == c) return k; } const k = f + '|' + h + '|' + c; return base(f, h, c) && !(E.mo[k] && E.mo[k].f) ? k : null; };
+  const anotado = (f, h, c) => E.an.find(t => t.f == f && t.h == h && t.c == c);
+  const partido = (f, h, c) => { const k = clave(f, h, c); return k && !anotado(f, h, c) ? abierto(...k.split('|')) : null; }; // partido armado por otros, al que le falta gente
+  const estado = (f, h, c) => mio(f, h, c) ? 'mia' : E.ll[f] ? 'cerrada' : anotado(f, h, c) ? 'telefono' : clave(f, h, c) ? 'ocupada' : 'libre';
+  // el turno que hay en un lugar, como lo ve el club: quién, teléfono, total, pagado
+  const turno = (f, h, c) => {
+    const m = mio(f, h, c), a = anotado(f, h, c), yo = { nom: E.nom || 'Sin nombre', tel: E.tel || '' };
+    if (m && m.tipo != 'p') return { id: 'm:' + m.id, f, h, c, ...yo, to: m.to, pg: m.pg, det: m.pr ? 'Clase con ' + m.pr : '', pr: m.pr, cod: m.id, re: m.re };
+    if (a) return { id: 'a:' + a.id, f, h, c, nom: a.nom, tel: a.tel, to: a.to, pg: a.pg, det: 'Por teléfono', re: a.re };
+    const k = clave(f, h, c); if (!k) return m ? { id: 'm:' + m.id, f, h, c, ...yo, to: m.to, pg: m.pg, det: 'Partido', cod: m.id, re: m.re } : null;
+    const [f0, h0, c0] = k.split('|'), o = E.mo[k] || {}, p = abierto(f0, h0, c0), to = CLUB.precio(h0), z = azar(k + 'z'), pas = paso(f0, h0), fa = p ? p.faltan - (m ? 1 : 0) : 0, ya = p ? to * (4 - p.faltan) / 4 : pas ? (z < .9 ? to : to / 2) : z < .3 ? to : to / 2;
+    const pg = o.pg != null ? o.pg : ya; return { id: 'e:' + k, f, h, c, nom: NOM[azar(k + 'n') * NOM.length | 0] + ' ' + APE[azar(k + 'a') * APE.length | 0], tel: '11 5555 ' + String(1000 + (azar(k + 't') * 8999 | 0)), to: to + (m ? m.to - to / 4 : 0), pg: m ? Math.min(pg, to * 3 / 4) + m.pg : pg, det: p ? 'Partido' + (fa > 0 ? (fa == 1 ? ', falta 1' : ', faltan ' + fa) : ' completo') + (m ? '. Se sumó ' + yo.nom : '') : '', re: o.re };
   };
-  const estado = (f, h, c) => mio(f, h, c) ? 'mia' : E.ll[f] ? 'cerrada' : telefono(f, h, c) ? 'telefono' : base(f, h, c) ? 'ocupada' : 'libre';
+  const turnos = f => CLUB.horas.flatMap(h => [1, 2, 3, 4].map(c => turno(f, h, c)).filter(Boolean));
+  const busca = id => { const [q, r] = [id[0], id.slice(2)]; let l; if (q == 'm') l = E.t.find(t => t.id == r); else if (q == 'a') l = E.an.find(t => t.id == r); else { const o = E.mo[r], [f, h, c] = r.split('|'); l = o && o.f ? o : { f, h, c: +c }; } return l && turno(l.f, l.h, l.c); };
+  const dato = id => id[0] == 'm' ? E.t.find(t => t.id == id.slice(2)) : id[0] == 'a' ? E.an.find(t => t.id == id.slice(2)) : (E.mo[id.slice(2)] = E.mo[id.slice(2)] || {});
+  const cobra = id => { const t = busca(id); if (!t || t.pg >= t.to) return 0; const d = dato(id), v = t.to - t.pg; d.an = d.pg ?? null; d.pg = id[0] == 'e' ? CLUB.precio(id.slice(2).split('|')[1]) : d.to; guarda(); return v; };
+  const descobra = id => { const d = dato(id); if (!('an' in d)) return; if (d.an == null) delete d.pg; else d.pg = d.an; delete d.an; guarda(); };
+  // ¿puede ir este turno a ese lugar? Se vuelve a mirar en el momento de guardar: nunca se pisa otro turno
+  const entra = (t, f, h, c) => !paso(f, h) && estado(f, h, c) == 'libre' && (!t.pr || profeLibre(CLUB.profes.find(p => p.n == t.pr), f, h));
+  const mueve = (id, f, h, c, llu) => { const t = busca(id); if (!t || !entra(t, f, h, c)) return false; const m = mio(t.f, t.h, t.c); if (id[0] == 'e' && m) Object.assign(m, { f, h, c }, llu ? { mv: t.f } : {}); Object.assign(dato(id), { f, h, c, re: 0 }, llu ? { mv: t.f } : {}); guarda(); return true; };
+  const anota = P => { if (paso(P.f, P.h) || estado(P.f, P.h, P.c) != 'libre') return null; const t = { ...P, id: codigo() }; E.an.push(t); guarda(); return 'a:' + t.id; };
+  const borra = id => { E.an = E.an.filter(t => 'a:' + t.id != id); guarda(); };
+  // Lluvia: cada turno que falta jugar va al primer día con lugar a la misma hora, y si se puede en la misma cancha
+  const destino = t => { for (const igual of [1, 0]) for (let i = 1; i < 15; i++) { const f = masDias(t.f, i); for (const h of igual ? [t.h] : CLUB.horas) for (const c of [t.c, 1, 2, 3, 4]) if (entra(t, f, h, c)) return { f, h, c }; } return null; };
+  const cierra = f => { const L = turnos(f).filter(t => !paso(f, t.h)).map(t => { const a = destino(t); if (a) mueve(t.id, a.f, a.h, a.c, 1); return { nom: t.nom, tel: t.tel, h: t.h, c: t.c, a, ok: 0 }; }); E.ll[f] = 1; E.av[f] = [...(E.av[f] || []), ...L]; guarda(); return L; };
+  const abre = f => { delete E.ll[f]; guarda(); };
   const libres = (f, h) => [1, 2, 3, 4].filter(c => estado(f, h, c) == 'libre');
   const partidos = (f, h) => [1, 2, 3, 4].filter(c => estado(f, h, c) == 'ocupada' && partido(f, h, c));
   const profeLibre = (p, f, h) => p.h.includes(h) && !E.t.some(t => t.ok && t.f == f && t.h == h && t.pr == p.n);
   const semanas = (f, h, c) => [0, 7, 14, 21].map(n => masDias(f, n)).map(d => ({ f: d, ok: estado(d, h, c) == 'libre' }));
-  const limite = (f, h) => new Date(momento(f, h) - CLUB.cancelar * 36e5);
-  const devuelve = t => new Date() <= limite(t.f, t.h) ? t.pg : Math.max(0, t.pg - t.to / 2);
   const codigo = () => { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++)s += a[Math.random() * a.length | 0]; return s; };
-  const reserva = P => { const L = P.fechas.map(f => ({ f, h: P.h, c: P.c, to: P.to, pg: P.pg, pr: P.pr || '', tipo: P.tipo, det: P.det || '', id: codigo(), ok: 1 })); E.t.push(...L); guarda(); return L; };
-  const cancela = id => { const t = E.t.find(t => t.id == id); t.dv = devuelve(t); t.ok = 0; guarda(); return t; };
-  const cambiaPorLluvia = (id, f, h, c) => { const t = E.t.find(t => t.id == id); Object.assign(t, { f, h, c }); guarda(); };
+  const reserva = P => { const L = P.fechas.map(f => ({ f, h: P.h, c: P.c, to: P.to, pg: P.pg, pr: P.pr || '', tipo: P.tipo, det: P.det || '', van: P.van || 1, id: codigo(), ok: 1 })); E.t.push(...L); guarda(); return L; };
   const espera = (f, h) => { const k = f + h, i = E.es.indexOf(k); i < 0 ? E.es.push(k) : E.es.splice(i, 1); guarda(); return i < 0; };
-  const llamado = (f, h, c) => { const k = f + h + c, i = E.te.indexOf(k); i < 0 ? E.te.push(k) : E.te.splice(i, 1); guarda(); };
-  const lluvia = f => { E.ll[f] = !E.ll[f]; if (!E.ll[f]) delete E.ll[f]; guarda(); return !!E.ll[f]; };
-  return { get E() { return E; }, guarda, mio, paso, partido, estado, libres, partidos, profeLibre, semanas, limite, devuelve, reserva, cancela, cambiaPorLluvia, espera, llamado, lluvia };
+  return { get E() { return E; }, guarda, mio, paso, partido, estado, libres, partidos, profeLibre, semanas, reserva, espera, turno, turnos, busca, dato, cobra, descobra, entra, mueve, anota, borra, cierra, abre };
 })();
