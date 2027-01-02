@@ -40,6 +40,7 @@ const Club = (() => {
   try { E = { ...E, ...revisa(JSON.parse(localStorage.getItem(KEY) || '{}')) }; } catch (e) { }
   if (E.te) { E.an.push(...E.te.map((k, i) => ({ id: 'v' + i, f: k.slice(0, 10), h: k.slice(10, 15), c: +k.slice(15), nom: 'Cerrada', tel: '', to: 0, pg: 0 }))); delete E.te; } // versión anterior
   const guarda = () => { try { localStorage.setItem(KEY, JSON.stringify(E)); } catch (e) { } };
+  const relee = () => { try { const s = localStorage.getItem(KEY); if (s) E = { ...E, ...revisa(JSON.parse(s)) }; } catch (e) { } }; // lo que se guardó desde otra pestaña
   const mio = (f, h, c) => E.t.find(t => t.ok && t.f == f && t.h == h && t.c == c);
   const paso = (f, h) => momento(f, h) < new Date();
   const base = (f, h, c) => azar(f + h + 'c' + c) < (h >= '18:00' ? .58 : .3);
@@ -84,5 +85,5 @@ const Club = (() => {
   const devuelve = t => new Date() <= limite(t.f, t.h) ? t.pg : Math.max(0, t.pg - t.to / 2);
   const cancela = id => { const t = E.t.find(t => t.id == id); if (!t || !t.ok || paso(t.f, t.h)) return null; t.dv = devuelve(t); t.ok = 0; guarda(); return t; };
   const espera = (f, h) => { const k = f + h, i = E.es.indexOf(k); i < 0 ? E.es.push(k) : E.es.splice(i, 1); guarda(); return i < 0; };
-  return { get E() { return E; }, guarda, mio, paso, partido, estado, libres, partidos, profeLibre, semanas, reserva, espera, limite, devuelve, cancela, turno, turnos, cerradas, busca, dato, cobra, descobra, entra, mueve, anota, borra, cierra, abre };
+  return { get E() { return E; }, guarda, relee, mio, paso, partido, estado, libres, partidos, profeLibre, semanas, reserva, espera, limite, devuelve, cancela, turno, turnos, cerradas, busca, dato, cobra, descobra, entra, mueve, anota, borra, cierra, abre };
 })();

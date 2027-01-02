@@ -35,7 +35,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;bo
 #ent{width:auto;min-width:236px;padding:14px 32px;font-variant-numeric:tabular-nums;background:#f4f0e6;color:#0a111a;pointer-events:auto}#ini p{font-size:15px;color:#d3dae2;line-height:1.35}#baja{display:grid;justify-items:center;gap:8px;font-weight:500;font-size:16px!important;color:#fff!important}#baja i{width:2px;height:34px;background:linear-gradient(#fff,#fff) 0 0/100% 40% no-repeat rgb(255 255 255/.25);animation:cae 1.9s cubic-bezier(.6,0,.3,1) infinite}@media(min-aspect-ratio:1/1){#ini{display:flex;flex-direction:row-reverse;align-items:center;justify-content:flex-start;gap:22px;padding:60px 40px 24px;background:linear-gradient(rgb(4 9 17/0),rgb(4 9 17/.5))}#ini p:last-child{margin-right:auto;text-shadow:0 1px 6px #030810}#baja{order:2;text-shadow:0 1px 6px #030810}#baja i{display:none}}@keyframes cae{0%{background-position:0 -60%}100%{background-position:0 160%}}
 </style>
 <div id="rec"><div id="fijo"><i id="sv"></i>
-<div id="esc"><h1 class="oc_">Lasaigues Padel Unicenter</h1><img id="po" alt=""><video id="vi" muted playsinline preload="auto" tabindex="-1" aria-hidden="true" disableremoteplayback></video><video id="vr" muted playsinline preload="auto" tabindex="-1" aria-hidden="true" disableremoteplayback></video><div id="luz"></div><canvas id="gl"></canvas><div id="som"></div><div id="pin" role="group" aria-label="Canchas"></div><p id="pis"></p><button id="ver">Ver las cuatro</button></div>
+<div id="esc"><h1 class="oc_">Lasaigues Padel Unicenter</h1><img id="po" alt=""><video id="vi" muted playsinline preload="auto" tabindex="-1" aria-hidden="true" disableremoteplayback></video><video id="vr" muted playsinline preload="auto" tabindex="-1" aria-hidden="true" disableremoteplayback></video><div id="luz"></div><canvas id="gl"></canvas><div id="som"></div><div id="pin" role="group" aria-label="Canchas"></div><p id="pis"></p></div>
 <button class="mus" id="mu0" aria-pressed="false"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17.5V5.8l10-2v11.4"/><circle cx="6.4" cy="17.5" r="2.6"/><circle cx="16.4" cy="15.2" r="2.6"/><path class="no_" d="M4 4l16 17"/></svg><span>Poner música</span></button><section id="ini"><p id="baja"><span>Deslizá para entrar</span><i></i></p><button class="ok" id="ent">Entrar a las canchas</button><p>Propuesta de diseño. No es la página oficial del club.</p></section>
 <style>
 header{position:absolute;inset:0 0 auto;z-index:3;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 20px;pointer-events:none}header>*{pointer-events:auto}header .mar{text-align:left;min-height:0;color:inherit;display:flex;align-items:center;gap:12px;font-weight:400;background:rgb(var(--nr)/.78);border-radius:6px;padding:5px 12px 5px 9px;margin-left:-9px}.fl{opacity:.75;flex:none;margin-right:-3px}.lg{height:46px;width:auto;display:block}.lg .a{fill:#12a9d8}.lg .b{fill:#fff}.dia .lg .a{fill:#009ccb}.dia .lg .b{fill:#01498f}header small{display:block;font:500 15px Jost,sans-serif;color:var(--l);line-height:1.2}header nav{display:flex;gap:8px;margin-right:-8px}header nav button{font-weight:500;padding:0 13px;border-radius:4px;background:rgb(var(--nr)/.72)}#ic{display:none}#lim svg{display:none}
@@ -44,7 +44,6 @@ header{position:absolute;inset:0 0 auto;z-index:3;display:flex;justify-content:s
 header,#pan{opacity:0;visibility:hidden;transition:opacity .7s,visibility .7s}.listo header,.listo #pan{opacity:1;visibility:visible}
 /* el panel espera a que la cámara casi pare. Mientras tanto ya está dibujado, invisible, para que al aparecer no cueste nada */
 header,#pan,#som{will-change:opacity}.vuela header,.vuela #pan,.posa header,.posa #pan{visibility:visible;opacity:.002}.vuela header *,.vuela #pan *,.posa header *,.posa #pan *{pointer-events:none!important}.posa #som,.posa #pis.ve{opacity:0}.posa .fle{opacity:0!important;visibility:hidden}
-#ver{position:absolute;z-index:3;left:50%;transform:translateX(-50%);min-height:38px;padding:0 16px;border-radius:3px;background:rgb(13 20 30/.82);color:#fff;font-weight:500;font-size:15px;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}#ver::before{content:"";position:absolute;inset:-5px}.listo #ver.ve{opacity:1;visibility:visible}.listo.gira #ver,.limpio #ver{opacity:0;visibility:hidden}
 /* al girar, o en "Solo canchas", no queda nada encima */
 .gira header,.gira #pan,.limpio header,.limpio #pan{opacity:0;visibility:hidden;transition-duration:.25s}.gira #som,.limpio #som{opacity:0;pointer-events:none}.gira .pin{pointer-events:none}
 .oc_{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -106,12 +105,12 @@ fieldset{border:0;margin:0;padding:0;display:grid}legend{font-weight:500;padding
 .pie{position:sticky;bottom:0;display:grid;gap:9px;margin:0 -22px -24px;padding:12px 22px calc(14px + env(safe-area-inset-bottom,0px));background:var(--n2);border-top:1px solid var(--r)}.cg{color:var(--s);font-size:16px}.cg .co{display:block;line-height:1.1;letter-spacing:.06em}.er{color:var(--er);font-weight:500}.co{font:600 40px Jost,sans-serif;color:var(--c)}.reg{border-left:2px solid #009ccb;padding:2px 0 2px 12px;font-size:16px;line-height:1.35}
 </style>
 <dialog id="dl" aria-labelledby="dh"></dialog>
-<script defer src="camaras.js?v=0201e"></script>
-<script defer src="claves.js?v=0201e"></script>
-<script defer src="club.js?v=0201e"></script>
-<script defer src="giro.js?v=0201e"></script>
-<script defer src="rollo.js?v=0201e"></script>
-<script defer src="pintado.js?v=0201e"></script>
-<script defer src="canchas.js?v=0201e"></script>
-<script defer src="musica.js?v=0201e"></script>
+<script defer src="camaras.js?v=0201f"></script>
+<script defer src="claves.js?v=0201f"></script>
+<script defer src="club.js?v=0201f"></script>
+<script defer src="giro.js?v=0201f"></script>
+<script defer src="rollo.js?v=0201f"></script>
+<script defer src="pintado.js?v=0201f"></script>
+<script defer src="canchas.js?v=0201f"></script>
+<script defer src="musica.js?v=0201f"></script>
 </body></html>
