@@ -9,7 +9,7 @@ const Giro = window.Giro = (() => {
   const abre = async (n, ch) => { const r = await fetch(n); if (!r.ok) throw n; const b = await r.blob(); const o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; if (ch) { o.resizeWidth = ch[0]; o.resizeHeight = ch[1]; o.resizeQuality = 'high'; } try { return await createImageBitmap(b, o); } catch (e) { return createImageBitmap(b); } };
   // Respaldo para equipos sin aceleración 3D: las mismas fotos y los mismos colores, dibujados en plano. Se pasa de una foto a la otra con un fundido corto.
   const simple = () => {
-    if (g) { const n = c.cloneNode(); c.replaceWith(n); c = n; } const x = c.getContext('2d'); if (!x) return F; F.simple = F.sirve = true; F.inv = inv; F.arr = [1, 0, 0]; F.libre = () => true; F.letras = () => 0;
+    if (g) { const n = c.cloneNode(); c.replaceWith(n); c = n; } const x = c.getContext('2d'); if (!x) return F; F.simple = F.sirve = true; F.inv = inv; F.arr = [1, 0, 0]; F.gm = Array(4).fill([1, 0, 0, 1]).flat(); F.gf = Array(4).fill([1, 0, 0, 1]); F.od = [0, 0, 0, 0]; F.libre = () => true; F.letras = () => 0;
     const pr = (m, a, b) => { const w = m[6] * a + m[7] * b + m[8]; return [(m[0] * a + m[1] * b + m[2]) / w, (m[3] * a + m[4] * b + m[5]) / w]; };
     F.tam = (w, h) => { if (c.width != w || c.height != h) { c.width = w; c.height = h; } };
     F.puede = (k, q) => { const z = F[k]; if (!z) return false; const t = (q - CERO) / PASO, i = Math.floor(t + 1e-6); return !!(z.T[i] && (t - i < .002 || z.T[i + 1])); };
@@ -31,8 +31,8 @@ const Giro = window.Giro = (() => {
         if (s[1] > .002) { caja(n, 10.12, 5.12, 10.12); x.globalAlpha = al * .72 * s[1]; x.fillStyle = '#464e58'; x.fill(); }
         if (s[2] > .002) { caja(n, 10, 5, 10); x.globalAlpha = al * s[2]; x.strokeStyle = '#fff'; x.lineWidth = 3 * e; x.stroke(); }
         const l = window.Pintado && Pintado.L[n], ve = s[3] * F.arr[2]; if (l && ve > .02) { const up = [F.arr[0], F.arr[1]], de = [-up[1], up[0]], lar = Math.abs(up[0]) > .5, o = C_[n];
-          const pon = (T, a, b, alto, est) => { if (!T) return; const cx = o[0] + de[0] * a + up[0] * b, cy = o[1] + de[1] * a + up[1] * b, O = p(cx, cy), U = p(cx + de[0] * .5, cy + de[1] * .5), V = p(cx - up[0] * .5, cy - up[1] * .5); x.setTransform((U[0] - O[0]) / 25, (U[1] - O[1]) / 25, (V[0] - O[0]) / 25 * est, (V[1] - O[1]) / 25 * est, O[0], O[1]); x.font = `500 ${alto * 70}px Jost,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = s[0] > .5 ? '#dbe0e6' : '#fff'; x.globalAlpha = al * ve * .92; x.fillText(T, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0); };
-          lar ? pon(l.n, 0, -3.47, 1.95, 1.5) : pon(l.n, -3.47, -2.5, 1.6, 1.35); }
+          const pon = (T, a, b, alto, est) => { if (!T) return; const f = F.gf[n], dl = [0, 1].map(j => de[j] * f[0] + up[j] * f[1]), ul = [0, 1].map(j => de[j] * f[2] + up[j] * f[3]), cx = o[0] + de[0] * a + up[0] * b, cy = o[1] + de[1] * a + up[1] * b, O = p(cx, cy), U = p(cx + dl[0] * .5, cy + dl[1] * .5), V = p(cx - ul[0] * .5, cy - ul[1] * .5); x.setTransform((U[0] - O[0]) / 25, (U[1] - O[1]) / 25, (V[0] - O[0]) / 25 * est, (V[1] - O[1]) / 25 * est, O[0], O[1]); x.font = `500 ${alto * 70}px Jost,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = s[0] > .5 ? '#dbe0e6' : '#fff'; x.globalAlpha = al * ve * .92; x.fillText(T, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0); };
+          const hn = n ? 2.35 : 3.1; lar ? pon(l.n, F.od[n], -4.2, hn, 1.5) : pon(l.n, -3.4 + F.od[n], 0, hn, 1.35); }
         x.globalAlpha = al; });
       x.globalAlpha = 1; };
     return F; };
@@ -42,7 +42,7 @@ const Giro = window.Giro = (() => {
   const F1 = `#version 300 es
 precision highp float;uniform sampler2D A,B;uniform vec2 tam,nu;uniform vec4 r;out vec4 o;void main(){vec2 u=gl_FragCoord.xy/tam;float y=nu.x+u.y*(nu.y-nu.x);vec2 q=(vec2(u.x,y)-r.xy)/r.zw;float a=(q.x<0.||q.y<0.||q.x>1.||q.y>1.)?0.:texture(B,q).r;o=vec4(texture(A,u).rgb,a);}`;
   const F2 = `#version 300 es
-precision highp float;uniform sampler2D A,B,M,Z;uniform mat3 Q,SA,AB,W;uniform vec2 nu,at,bz,esc;uniform float t,al,lim,ti,alto,ver,na,hz;uniform vec4 pos[4],est[4];uniform vec3 bor;uniform float noc,lbo;uniform sampler2D Lt;uniform vec4 arr;out vec4 o;
+precision highp float;uniform sampler2D A,B,M,Z;uniform mat3 Q,SA,AB,W;uniform vec2 nu,at,bz,esc;uniform float t,al,lim,ti,alto,ver,na,hz;uniform vec4 pos[4],est[4];uniform vec3 bor;uniform float noc,lbo;uniform sampler2D Lt;uniform vec4 arr;uniform vec4 od;uniform vec4 gm[4];out vec4 o;
 vec2 v(vec3 q){return q.xy/q.z;}
 vec4 foto(sampler2D T,vec2 p){return texture(T,vec2(p.x,(p.y-nu.x)/(nu.y-nu.x)),-.55);}
 vec2 mov(vec2 p){p=clamp(p,vec2(.004),vec2(.996));vec2 q=(vec2(mod(ti,at.x),floor(ti/at.x)*2.)+p)/vec2(at.x,at.y*2.);return vec2(texture(M,q).r,texture(M,q+vec2(0.,1./(at.y*2.))).r)*255./127.*lim-128./127.*lim;}
@@ -71,10 +71,15 @@ for(int i=0;i<4;i++){vec2 q=m-pos[i].xy,b=abs(q);vec4 s=est[i];
   // el número y el estado van pintados en el césped: por debajo de rejas y jugadores, y con la luz que hay en ese lugar
   if(arr.z>.002&&s.w>.002&&en>.002){vec2 up=arr.xy,de=vec2(-up.y,up.x);float fi=float(i);bool lar=abs(up.x)>.5;vec2 w2=vec2(dot(q,de),dot(q,up)),es=lar?vec2(.1/4.,-.05*.5):vec2(.05*.5,-.1*.25),
    ce=lar?vec2((fi+.5)/4.,.25):vec2((mod(fi,2.)+.5)*.5,.5+(floor(fi*.5)+.5)*.25);
-   vec4 g=textureGrad(Lt,ce+w2*es,vec2(dot(mx,de),dot(mx,up))*es,vec2(dot(my,de),dot(my,up))*es);float ha=g.g*en*arr.z*s.w,le=g.r*en*arr.z*s.w;
+   // el número se acomoda sobre su centro para quedar de frente a la cámara (gm: del piso a la letra); la línea del medio se borra abajo de él
+   vec4 mm=gm[i];vec2 c0=lar?vec2(0.,-3.45):vec2(-3.4,0.),cp=c0+vec2(od[i],lar?-.75:0.),rq=w2-cp,w3=c0+vec2(dot(rq,mm.xy),dot(rq,mm.zw)),gx=vec2(dot(mx,de),dot(mx,up)),gy=vec2(dot(my,de),dot(my,up));
+   bool den=lar?abs(w3.x)<5.&&w3.y<0.&&w2.y<0.:abs(w3.y)<5.&&w3.x<0.&&w2.x<0.;
+   vec4 g=den?textureGrad(Lt,ce+w3*es,vec2(dot(gx,mm.xy),dot(gx,mm.zw))*es,vec2(dot(gy,mm.xy),dot(gy,mm.zw))*es):vec4(0.);
+   float la=clamp(1./max(mm.w,.5),.9,1.35);vec2 hm=lar?vec2(.45,2.5*la):vec2(1.8,.45),hq=smoothstep(hm+.2,hm-.2,abs(w2-cp));float hu=abs(od[i])<1.?hq.x*hq.y:0.;
+   float ha=max(g.g,hu)*en*arr.z*s.w,le=g.r*en*arr.z*s.w;
    if(ha>.003){vec4 lq=t>0.?mix(lejo(A,pa),lejo(B,pb),t):lejo(A,pa);vec3 lj=lq.rgb;if(i==0&&no1)lj*=vec3(.5,.75,.95);float lb=max(lu(lj),.05),ra=lu(k.rgb)/lb;if(s.x>.5)ra=k.a/lbo;
     float so=ss(.42,.74,ra),li=ss(1.06,1.3,ra);vec3 fo=s.x>.5?gris(lq.a)*.97:lj*vec3(.62,.82,.96);
-    col=mix(col,fo,ha*max(li,.42)*so);
+    float nl=smoothstep(.24,.08,abs(lar?w2.x:w2.y))*hu;col=mix(col,fo,ha*max(li,.42+.5*nl)*so);
     vec3 ti=s.x>.5?vec3(.86,.88,.90):vec3(1.);ti*=clamp(.80+.32*(min(ra,1.25)-.9)+.16*lb,.72,1.);
     col=mix(col,ti,le*so*(s.x>.5?.84:.93));}}
   if(s.y>.002)col=mix(col,vec3(.275,.306,.345),en*.72*s.y);
@@ -112,7 +117,7 @@ col+=(azar(gl_FragCoord.xy)-.5)*(ver>.5&&yy<.22?.012:.005);o=vec4(col,al);}`;
   F.pinta = (k, x, H, R, e, al, est) => {
     const z = F[k], [f, m] = k, C = CLA[f], D = C[m]; let i = Math.floor((x - CERO) / PASO + 1e-6), t = (x - CERO) / PASO - i; if (t < .002) t = 0; if (i >= D.n - 1) { i = D.n - 1; t = 0; }
     const u = P2.u, iH = inv(H), iA = inv(D.H[i]), j = Math.min(i + 1, D.n - 1); g.viewport(0, 0, c.width, c.height); g.useProgram(P2.p); if (al < 1) { g.enable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ONE, g.ONE); } else g.disable(g.BLEND);
-    [z.T[i], z.T[j], z.M, z.Z || z.M].forEach((t, q) => { g.activeTexture(g.TEXTURE0 + q); g.bindTexture(g.TEXTURE_2D, t); }); g.uniform1i(u.A, 0); g.uniform1i(u.B, 1); g.uniform1i(u.M, 2); g.uniform1i(u.Z, 3); g.uniform1i(u.Lt, 7); g.uniform4f(u.arr, F.arr[0], F.arr[1], lt ? F.arr[2] : 0, 0);
+    [z.T[i], z.T[j], z.M, z.Z || z.M].forEach((t, q) => { g.activeTexture(g.TEXTURE0 + q); g.bindTexture(g.TEXTURE_2D, t); }); g.uniform1i(u.A, 0); g.uniform1i(u.B, 1); g.uniform1i(u.M, 2); g.uniform1i(u.Z, 3); g.uniform1i(u.Lt, 7); g.uniform4f(u.arr, F.arr[0], F.arr[1], lt ? F.arr[2] : 0, 0); g.uniform4fv(u.gm, F.gm); g.uniform4f(u.od, ...F.od);
     g.uniformMatrix3fv(u.Q, false, por([1 / (e * R.w), 0, -R.x / R.w, 0, 1 / (e * R.h), -R.y / R.h, 0, 0, 1])); g.uniformMatrix3fv(u.SA, false, por(t ? mul(D.H[i], iH) : mul(D.H[i], iH))); g.uniformMatrix3fv(u.AB, false, por(mul(D.H[j], iA))); g.uniformMatrix3fv(u.W, false, por(iH));
     g.uniform2f(u.nu, ...C.nu); g.uniform2f(u.at, D.col, D.fil); g.uniform2f(u.bz, 6, D.bf || 1); g.uniform2f(u.esc, e, 0); g.uniform1f(u.t, t); g.uniform1f(u.al, al); g.uniform1f(u.lim, D.lim); g.uniform1f(u.ti, i); g.uniform1f(u.alto, c.height); g.uniform1f(u.ver, f == 'v' ? 1 : 0); g.uniform1f(u.na, i); g.uniform1f(u.hz, D.n - 1);
     g.uniform4fv(u.pos, [1, 2, 3, 4].flatMap(q => [CLA.plano[q][0], CLA.plano[q][1], 0, 0])); g.uniform4fv(u.est, est.flat()); g.uniform3fv(u.bor, m == 'n' ? GRIS.n : GRIS.d); g.uniform1f(u.noc, m == 'n' ? 1 : 0); g.uniform1f(u.lbo, m == 'n' ? .2158 : .1692); g.drawArrays(g.TRIANGLES, 0, 3); sy && g.deleteSync(sy); sy = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); ts = performance.now(); g.flush();
@@ -120,7 +125,7 @@ col+=(azar(gl_FragCoord.xy)-.5)*(ver>.5&&yy<.22?.012:.005);o=vec4(col,al);}`;
   // ¿terminó la placa con el dibujo anterior? Si no, se espera: así nunca se acumulan y no hay tirones en equipos lentos
   let sy = null, ts = 0; F.libre = () => { if (!sy) return true; const r = g.clientWaitSync(sy, 0, 0); if (r == g.TIMEOUT_EXPIRED && performance.now() - ts < 300) return false; g.deleteSync(sy); sy = null; return true; };
   // las letras que se pintan en el césped llegan dibujadas en una lámina: rojo, la letra; verde, lo que hay que tapar alrededor
-  let lt = null; const af = g.getExtension('EXT_texture_filter_anisotropic'); F.arr = [1, 0, 0];
+  let lt = null; const af = g.getExtension('EXT_texture_filter_anisotropic'); F.arr = [1, 0, 0]; F.gm = Array(4).fill([1, 0, 0, 1]).flat(); F.gf = Array(4).fill([1, 0, 0, 1]); F.od = [0, 0, 0, 0];
   F.letras = im => { if (!lt) { lt = tex(7, 1); af && g.texParameterf(g.TEXTURE_2D, af.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, g.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); } g.activeTexture(g.TEXTURE7); g.bindTexture(g.TEXTURE_2D, lt); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im); g.generateMipmap(g.TEXTURE_2D); };
   F.inv = inv; c.addEventListener('webglcontextlost', e => { e.preventDefault(); F.sirve = false; F.perdio && F.perdio(); });
   return F;

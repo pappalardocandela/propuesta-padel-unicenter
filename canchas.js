@@ -183,6 +183,16 @@ const aCanchas = () => scrollTo({ top: 0, behavior: quieto ? 'auto' : 'smooth' }
 const aviso = (t, y) => { const p = $('pis'), e = AB ? $('caj') : $('bar'); p.textContent = t; p.style.top = (y || e.getBoundingClientRect().top - fij.getBoundingClientRect().top - 48) + 'px'; p.classList.add('ve'); };
 
 /* ---------- dibujo ---------- */
+// cómo se acomoda cada número para que se lea de frente: derecho, sin inclinarse, y con las proporciones del 3, que es el del medio.
+// Se calcula una vez por lado, en el punto de la vuelta donde la cámara queda de ese lado
+const mira = (M, x, y, du, dv) => { const a = pone(M, x, y), b = pone(Giro.inv(M), a[0] + du, a[1] + dv), d = [b[0] - x, b[1] - y], h = Math.hypot(...d) || 1; return [d[0] / h, d[1] / h, h]; }, GIR = {};
+function giros() {
+  const A = Giro.arr, l = fmt + A[0] + A[1]; let t = GIR[l]; if (!t) {
+    const up = [A[0], A[1]], de = [-up[1], up[0]], lar = Math.abs(up[0]) > .5, al = k => { const d = mira(enK(k, 'n'), 8, 0, 0, -.03); return d[0] * up[0] + d[1] * up[1]; }; let k = PASEO[fmt], m = al(k); if (m < .7) for (let j = Giro.CERO, f = ultimo(); j <= f; j += 2) { const v = al(j); if (v > m) { m = v; k = j; } }
+    const M = enK(k, 'n'), g = s => { const L = [1, 2, 3, 4].map(c => { const o = lar ? [0, 4.2 * s] : [3.4 * s, 0], x = PO[c][0] + de[0] * o[0] + up[0] * o[1], y = PO[c][1] + de[1] * o[0] + up[1] * o[1], v = mira(M, x, y, 0, -.006), h = mira(M, x, y, .006, 0), q = d => [d[0] * de[0] + d[1] * de[1], d[0] * up[0] + d[1] * up[1]]; return { v: q(v), de: q(h), r: v[2] / h[2], h: h[2] }; }); return L.map((z, c) => { const n = tope(z.h / L[2].h, 1, 1.9) ** .8 * (c || s > 0 ? 1 : .76), e = Math.min(n * tope(z.r / L[2].r, .8, 1.5), c ? 9 : 1.2); return [z.de[0] * n, z.de[1] * n, z.v[0] * e, z.v[1] * e]; }); };
+    const f = g(-1); t = GIR[l] = [f, f.flatMap(([a, b, c, d]) => { const D = a * d - b * c; return [d / D, -c / D, -b / D, a / D]; }), [0, 0, 0, k == PASEO[fmt] && !Giro.simple ? -.9 : 0]]; } // la 4, corrida apenas: un poste de la reja le tapaba el palito
+  Giro.gf = t[0]; Giro.gm = t[1]; Giro.od = t[2];
+}
 // las letras del piso se leen siempre derechas: al dar la vuelta se borran un instante y se pintan para el otro lado
 function orienta(dt) {
   if (!Giro.arr) return false; const A = Giro.arr, O = px(P, 0, 0), gr = (x, y) => { const p = px(P, -y * 3, x * 3); return Math.abs(Math.atan2(p[1] - O[1], p[0] - O[0])) * 57.3; }; // cuánto se ve inclinado el renglón si el nombre mira para ese lado
@@ -202,7 +212,7 @@ function deFrente(c) {
   if (m != null && Math.abs(m - V.k) > 1) { V.w = 2.6; V.meta = m; }
 }
 function pinta1() {
-  ubica(); const m = V.dia >= 1 ? 'd' : V.dia <= 0 ? 'n' : '', de = k => { const c = fmt + k, x = tope(V.k, Giro.CERO, Giro.CERO + Giro.PASO * FI(k)); return Giro.puede(c, x) ? [c, x, enK(x, k)] : null; };
+  if (Giro.arr) giros(); ubica(); const m = V.dia >= 1 ? 'd' : V.dia <= 0 ? 'n' : '', de = k => { const c = fmt + k, x = tope(V.k, Giro.CERO, Giro.CERO + Giro.PASO * FI(k)); return Giro.puede(c, x) ? [c, x, enK(x, k)] : null; };
   if (Giro.sirve) { const a = m != 'n' ? de('d') : null, b = m != 'd' ? de('n') : null; if (!a && !b) return; acerca((a || b)[2]); if (a) { P = a[2]; Giro.pinta(a[0], a[1], a[2], R, E, 1, est); } if (b) { P = b[2]; Giro.pinta(b[0], b[1], b[2], R, E, a ? suave(1 - V.dia) : 1, est); } }
   else { P = enK(V.k, m || 'n'); acerca(P); }
   carteles(0);
@@ -277,8 +287,8 @@ let AB = null; function cajon(q, foco) {
   techo(); $('ver').style.bottom = (H - BT + 10) + 'px'; tiras(); if (AB && fmt == 'h') $('pis').classList.remove('ve'); if (foco && !todo) (AB ? $(AB).querySelector('[aria-pressed=true]') || $(AB).querySelector('button:not(:disabled)') : document.querySelector(`[data-a=${de}]`))?.focus({ preventScroll: true });
 }
 const tiras = () => { for (const i of ['pro', 'dia', 'hor']) if (AB && !$(i).hidden) corre(i); };
-const letras = () => { }; // el piso va limpio, como en la sede: sin nombres ni números pintados
-let cif = 0; function cifras() { if (cif || !document.fonts) return; cif = 1; document.fonts.load('600 15px Jost', '1').then(() => { AN.fill(0); dibuja(); }, () => 0); }
+const LET = [1, 2, 3, 4].map(c => ({ n: String(c) })), letras = () => { if (Giro.letras && Pintado.haz(LET)) Giro.letras(Pintado.c); }; // el número de cada cancha, pintado en el piso
+let cif = 0; function cifras() { if (cif || !document.fonts) return; cif = 1; Promise.all([document.fonts.load('400 100px Jost', '23'), document.fonts.load('600 15px Jost', '1')]).then(() => { AN.fill(0); Pintado.borra(); letras(); dibuja(); }, () => 0); }
 function pinta() {
   for (const m of 'jcp') $('m' + m).setAttribute('aria-pressed', M == m); $('c-pro').hidden = M != 'c'; $('v-mod').textContent = { j: 'Jugar libre', c: 'Clase', p: 'Partido' }[M]; $('v-pro').textContent = prof().n; { const d = dF(F); $('v-dia').textContent = (F == iso(new Date()) ? 'Hoy' : DC[d.getDay()][0].toUpperCase() + DC[d.getDay()].slice(1)) + ' ' + d.getDate() + '/' + (d.getMonth() + 1); } $('v-hor').textContent = HO || 'Sin lugar';
   $('pro').innerHTML = CLUB.profes.map((p, i) => `<button class="ch" data-p="${i}" aria-pressed="${i == PR}">${p.n}<small>${p.d}</small></button>`).join('');
@@ -407,5 +417,5 @@ document.addEventListener('submit', e => { e.preventDefault(); const n = $('nom'
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; scrollTo(0, 0);
 F = iso(new Date()); if (!mejor()) F = masDias(F, 1); HO = mejor(); fmt = ''; mide(1); pinta();
 let tm = 0; addEventListener('resize', () => { clearTimeout(tm); tm = setTimeout(() => { mide(); club(); }, 120); });
-window.__v = V; V.kDe = kDe; V.letras = () => dibuja(); V.pon = k => { V.k = k; V.meta = V.vl = null; V.vel = 0; dibuja(); }; V.px = c => [[-10, -5], [10, -5], [10, 5], [-10, 5]].map(([a, b]) => px(P, PO[c][0] + a, PO[c][1] + b)); V.fin = () => { if (fase != 'adentro') { pasa('vuela'); llega(); } else scrollTo(0, 0); };
+window.__v = V; V.kDe = kDe; V.letras = () => { Pintado.borra(); letras(); dibuja(); }; V.pon = k => { V.k = k; V.meta = V.vl = null; V.vel = 0; dibuja(); }; V.px = c => [[-10, -5], [10, -5], [10, 5], [-10, 5]].map(([a, b]) => px(P, PO[c][0] + a, PO[c][1] + b)); V.fin = () => { if (fase != 'adentro') { pasa('vuela'); llega(); } else scrollTo(0, 0); };
 }
