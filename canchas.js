@@ -277,8 +277,8 @@ let AB = null; function cajon(q, foco) {
   techo(); $('ver').style.bottom = (H - BT + 10) + 'px'; tiras(); if (AB && fmt == 'h') $('pis').classList.remove('ve'); if (foco && !todo) (AB ? $(AB).querySelector('[aria-pressed=true]') || $(AB).querySelector('button:not(:disabled)') : document.querySelector(`[data-a=${de}]`))?.focus({ preventScroll: true });
 }
 const tiras = () => { for (const i of ['pro', 'dia', 'hor']) if (AB && !$(i).hidden) corre(i); };
-const LET = [1, 2, 3, 4].map(() => ({ n: 'Adidas' })), letras = () => { if (Giro.letras && Pintado.haz(LET)) Giro.letras(Pintado.c); };
-let cif = 0; function cifras() { if (cif || !document.fonts) return; cif = 1; Promise.all([document.fonts.load('500 100px Jost', 'Adidas'), document.fonts.load('600 15px Jost', '1')]).then(() => { AN.fill(0); Pintado.borra(); letras(); dibuja(); }, () => 0); }
+const letras = () => { }; // el piso va limpio, como en la sede: sin nombres ni números pintados
+let cif = 0; function cifras() { if (cif || !document.fonts) return; cif = 1; document.fonts.load('600 15px Jost', '1').then(() => { AN.fill(0); dibuja(); }, () => 0); }
 function pinta() {
   for (const m of 'jcp') $('m' + m).setAttribute('aria-pressed', M == m); $('c-pro').hidden = M != 'c'; $('v-mod').textContent = { j: 'Jugar libre', c: 'Clase', p: 'Partido' }[M]; $('v-pro').textContent = prof().n; { const d = dF(F); $('v-dia').textContent = (F == iso(new Date()) ? 'Hoy' : DC[d.getDay()][0].toUpperCase() + DC[d.getDay()].slice(1)) + ' ' + d.getDate() + '/' + (d.getMonth() + 1); } $('v-hor').textContent = HO || 'Sin lugar';
   $('pro').innerHTML = CLUB.profes.map((p, i) => `<button class="ch" data-p="${i}" aria-pressed="${i == PR}">${p.n}<small>${p.d}</small></button>`).join('');
@@ -402,5 +402,5 @@ document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id =
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; scrollTo(0, 0);
 F = iso(new Date()); if (!mejor()) F = masDias(F, 1); HO = mejor(); fmt = ''; mide(1); pinta();
 let tm = 0; addEventListener('resize', () => { clearTimeout(tm); tm = setTimeout(() => { mide(); club(); }, 120); });
-window.__v = V; V.kDe = kDe; V.letras = () => { Pintado.borra(); letras(); dibuja(); }; V.pon = k => { V.k = k; V.meta = V.vl = null; V.vel = 0; dibuja(); }; V.px = c => [[-10, -5], [10, -5], [10, 5], [-10, 5]].map(([a, b]) => px(P, PO[c][0] + a, PO[c][1] + b)); V.fin = () => { if (fase != 'adentro') { pasa('vuela'); llega(); } else scrollTo(0, 0); };
+window.__v = V; V.kDe = kDe; V.letras = () => dibuja(); V.pon = k => { V.k = k; V.meta = V.vl = null; V.vel = 0; dibuja(); }; V.px = c => [[-10, -5], [10, -5], [10, 5], [-10, 5]].map(([a, b]) => px(P, PO[c][0] + a, PO[c][1] + b)); V.fin = () => { if (fase != 'adentro') { pasa('vuela'); llega(); } else scrollTo(0, 0); };
 }
