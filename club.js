@@ -1,6 +1,6 @@
 // Datos de ejemplo y reglas del club. Todo lo que cambia de un club a otro está acá.
 const CLUB = {
-  minutos: 90, guardar: 10,
+  minutos: 90, cancelar: 24, guardar: 10,
   horas: ['08:00', '09:30', '11:00', '12:30', '14:00', '15:30', '17:00', '18:30', '20:00', '21:30'],
   precio: h => h >= '18:00' ? 44000 : 36000,
   extras: [{ id: 'pa', n: 'Paleta', d: 'alquiler por el turno', p: 6000, max: 4 }, { id: 'pe', n: 'Tubo de pelotas', d: 'tres pelotas nuevas', p: 14000, max: 3 }],
@@ -38,7 +38,7 @@ const Club = (() => {
     R.av = Object.fromEntries(Object.entries(esObj(G.av) ? G.av : {}).filter(([k, l]) => DIA.test(k) && Array.isArray(l)).map(([k, l]) => [k, l.filter(esObj).map(a => ({ ...a, nom: txt(a.nom), tel: txt(a.tel), h: txt(a.h), a: lugar(a.a) ? a.a : null }))]));
     return R; };
   try { E = { ...E, ...revisa(JSON.parse(localStorage.getItem(KEY) || '{}')) }; } catch (e) { }
-  if (E.te) { E.an.push(...E.te.map((k, i) => ({ id: 'v' + i, f: k.slice(0, 10), h: k.slice(10, 15), c: +k.slice(15), nom: 'Reserva por teléfono', tel: '', to: CLUB.precio(k.slice(10, 15)), pg: 0 }))); delete E.te; } // versión anterior
+  if (E.te) { E.an.push(...E.te.map((k, i) => ({ id: 'v' + i, f: k.slice(0, 10), h: k.slice(10, 15), c: +k.slice(15), nom: 'Cerrada', tel: '', to: 0, pg: 0 }))); delete E.te; } // versión anterior
   const guarda = () => { try { localStorage.setItem(KEY, JSON.stringify(E)); } catch (e) { } };
   const mio = (f, h, c) => E.t.find(t => t.ok && t.f == f && t.h == h && t.c == c);
   const paso = (f, h) => momento(f, h) < new Date();
@@ -54,12 +54,12 @@ const Club = (() => {
   const turno = (f, h, c) => {
     const m = mio(f, h, c), a = anotado(f, h, c), yo = { nom: E.nom || 'Sin nombre', tel: E.tel || '' };
     if (m && m.tipo != 'p') return { id: 'm:' + m.id, f, h, c, ...yo, to: m.to, pg: m.pg, det: m.pr ? 'Clase con ' + m.pr : '', pr: m.pr, cod: m.id, re: m.re };
-    if (a) return { id: 'a:' + a.id, f, h, c, nom: a.nom, tel: a.tel, to: a.to, pg: a.pg, det: 'Por teléfono', re: a.re };
+    if (a) return { id: 'a:' + a.id, f, h, c, nom: a.nom || 'Cerrada', tel: '', to: a.to, pg: a.pg, det: '', re: a.re, ce: 1 };
     const k = clave(f, h, c); if (!k) return m ? { id: 'm:' + m.id, f, h, c, ...yo, to: m.to, pg: m.pg, det: 'Partido', cod: m.id, re: m.re } : null;
     const [f0, h0, c0] = k.split('|'), o = E.mo[k] || {}, p = abierto(f0, h0, c0), to = CLUB.precio(h0), z = azar(k + 'z'), pas = paso(f0, h0), fa = p ? p.faltan - (m ? 1 : 0) : 0, ya = p ? to * (4 - p.faltan) / 4 : pas ? (z < .9 ? to : to / 2) : z < .3 ? to : to / 2;
     const pg = o.pg != null ? o.pg : ya; return { id: 'e:' + k, f, h, c, nom: NOM[azar(k + 'n') * NOM.length | 0] + ' ' + APE[azar(k + 'a') * APE.length | 0], tel: '11 5555 ' + String(1000 + (azar(k + 't') * 8999 | 0)), to: to + (m ? m.to - to / 4 : 0), pg: m ? Math.min(pg, to * 3 / 4) + m.pg : pg, det: p ? 'Partido' + (fa > 0 ? (fa == 1 ? ', falta 1' : ', faltan ' + fa) : ' completo') + (m ? '. Se sumó ' + yo.nom : '') : '', re: o.re };
   };
-  const turnos = f => CLUB.horas.flatMap(h => [1, 2, 3, 4].map(c => turno(f, h, c)).filter(Boolean));
+  const turnos = f => CLUB.horas.flatMap(h => [1, 2, 3, 4].map(c => turno(f, h, c)).filter(t => t && !t.ce)), cerradas = f => E.an.filter(t => t.f == f);
   const busca = id => { const [q, r] = [id[0], id.slice(2)]; let l; if (q == 'm') l = E.t.find(t => t.id == r); else if (q == 'a') l = E.an.find(t => t.id == r); else { const o = E.mo[r], [f, h, c] = r.split('|'); l = o && o.f ? o : { f, h, c: +c }; } return l && turno(l.f, l.h, l.c); };
   const dato = id => id[0] == 'm' ? E.t.find(t => t.id == id.slice(2)) : id[0] == 'a' ? E.an.find(t => t.id == id.slice(2)) : (E.mo[id.slice(2)] = E.mo[id.slice(2)] || {});
   const cobra = id => { const t = busca(id); if (!t || t.pg >= t.to) return 0; const d = dato(id), v = t.to - t.pg; d.an = d.pg ?? null; d.pg = id[0] == 'e' ? CLUB.precio(id.slice(2).split('|')[1]) : d.to; guarda(); return v; };
@@ -79,6 +79,10 @@ const Club = (() => {
   const semanas = (f, h, c) => [0, 7, 14, 21].map(n => masDias(f, n)).map(d => ({ f: d, ok: estado(d, h, c) == 'libre' }));
   const codigo = () => { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++)s += a[Math.random() * a.length | 0]; return s; };
   const reserva = P => { const L = P.fechas.map(f => ({ f, h: P.h, c: P.c, to: P.to, pg: P.pg, pr: P.pr || '', tipo: P.tipo, det: P.det || '', van: P.van || 1, id: codigo(), ok: 1 })); E.t.push(...L); guarda(); return L; };
+  // Cancelar: hasta 24 horas antes se devuelve todo. Después, la seña (la mitad del turno) queda para el club
+  const limite = (f, h) => new Date(momento(f, h) - CLUB.cancelar * 36e5);
+  const devuelve = t => new Date() <= limite(t.f, t.h) ? t.pg : Math.max(0, t.pg - t.to / 2);
+  const cancela = id => { const t = E.t.find(t => t.id == id); if (!t || !t.ok || paso(t.f, t.h)) return null; t.dv = devuelve(t); t.ok = 0; guarda(); return t; };
   const espera = (f, h) => { const k = f + h, i = E.es.indexOf(k); i < 0 ? E.es.push(k) : E.es.splice(i, 1); guarda(); return i < 0; };
-  return { get E() { return E; }, guarda, mio, paso, partido, estado, libres, partidos, profeLibre, semanas, reserva, espera, turno, turnos, busca, dato, cobra, descobra, entra, mueve, anota, borra, cierra, abre };
+  return { get E() { return E; }, guarda, mio, paso, partido, estado, libres, partidos, profeLibre, semanas, reserva, espera, limite, devuelve, cancela, turno, turnos, cerradas, busca, dato, cobra, descobra, entra, mueve, anota, borra, cierra, abre };
 })();
