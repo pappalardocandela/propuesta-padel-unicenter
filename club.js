@@ -28,7 +28,16 @@ const azar = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0
 const Club = (() => {
   const KEY = 'prendida-v1';
   let E = { t: [], nom: '', tel: '', es: [], ll: {}, an: [], mo: {}, av: {} };
-  try { E = { ...E, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { }
+  // Lo guardado en el equipo se revisa antes de usarlo: si algo está roto o adulterado se descarta, y nada que parezca código pasa a la pantalla
+  const limpia = (v, n = 0) => typeof v == 'string' ? v.replace(/[<>"`]/g, '').slice(0, 160) : typeof v == 'number' ? (isFinite(v) ? v : 0) : typeof v == 'boolean' ? v : !v || n > 6 ? null : Array.isArray(v) ? v.slice(0, 3000).map(x => limpia(x, n + 1)) : typeof v == 'object' ? Object.fromEntries(Object.entries(v).slice(0, 3000).map(([a, b]) => [limpia(a), limpia(b, n + 1)])) : null;
+  const esObj = v => !!v && typeof v == 'object' && !Array.isArray(v), DIA = /^\d{4}-\d\d-\d\d$/, lugar = t => esObj(t) && DIA.test(t.f) && CLUB.horas.includes(t.h) && [1, 2, 3, 4].includes(t.c), txt = s => typeof s == 'string' ? s : '';
+  const turnoOk = L => (Array.isArray(L) ? L : []).filter(lugar).map(t => ({ ...t, id: String(t.id || ''), to: +t.to || 0, pg: +t.pg || 0, ...Object.fromEntries(['nom', 'tel', 'det', 'pr', 'tipo'].filter(k => k in t).map(k => [k, txt(t[k])])) }));
+  const revisa = G => { if (!esObj(G)) return {}; G = limpia(G); const R = { t: turnoOk(G.t), nom: txt(G.nom), tel: txt(G.tel), es: (Array.isArray(G.es) ? G.es : []).filter(x => typeof x == 'string' && DIA.test(x.slice(0, 10)) && CLUB.horas.includes(x.slice(10))), ll: Object.fromEntries(Object.entries(esObj(G.ll) ? G.ll : {}).filter(([k]) => DIA.test(k))) };
+    if (Array.isArray(G.te)) R.te = G.te.filter(x => typeof x == 'string' && DIA.test(x.slice(0, 10)) && CLUB.horas.includes(x.slice(10, 15)) && /^[1-4]$/.test(x.slice(15)));
+    R.an = turnoOk(G.an); R.mo = Object.fromEntries(Object.entries(esObj(G.mo) ? G.mo : {}).filter(([k, m]) => /^\d{4}-\d\d-\d\d\|\d\d:\d\d\|[1-4]$/.test(k) && esObj(m) && (!m.f || lugar(m))));
+    R.av = Object.fromEntries(Object.entries(esObj(G.av) ? G.av : {}).filter(([k, l]) => DIA.test(k) && Array.isArray(l)).map(([k, l]) => [k, l.filter(esObj).map(a => ({ ...a, nom: txt(a.nom), tel: txt(a.tel), h: txt(a.h), a: lugar(a.a) ? a.a : null }))]));
+    return R; };
+  try { E = { ...E, ...revisa(JSON.parse(localStorage.getItem(KEY) || '{}')) }; } catch (e) { }
   if (E.te) { E.an.push(...E.te.map((k, i) => ({ id: 'v' + i, f: k.slice(0, 10), h: k.slice(10, 15), c: +k.slice(15), nom: 'Reserva por teléfono', tel: '', to: CLUB.precio(k.slice(10, 15)), pg: 0 }))); delete E.te; } // versión anterior
   const guarda = () => { try { localStorage.setItem(KEY, JSON.stringify(E)); } catch (e) { } };
   const mio = (f, h, c) => E.t.find(t => t.ok && t.f == f && t.h == h && t.c == c);
